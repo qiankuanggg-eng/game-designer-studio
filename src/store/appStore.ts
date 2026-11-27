@@ -59,6 +59,8 @@ export interface AppActions {
   unassignSkill(characterId: Id, skillId: Id): Result<void>;
   moveSkill(characterId: Id, from: number, to: number): Result<void>;
   updateRules(patch: Partial<CombatRules>): Result<void>;
+  /** Inline edit of the open project's name/description (no activity entry per keystroke). */
+  updateProjectMeta(patch: Partial<Pick<Project, "name" | "description">>): Result<void>;
 
   checkImport(text: string): ImportCheck;
   commitImport(project: Project, mode: ImportMode): Promise<Id>;
@@ -119,6 +121,19 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
       upsertSummary(p);
     };
 
+    let initPromise: Promise<void> | null = null;
+    const doInit = async () => {
+      set({ status: "loading" });
+        try {
+          await refreshList();
+          set({ activity: await repo.listActivity(), status: "ready" });
+          const lastId = last.get();
+          if (lastId && get().projects.some((p) => p.id === lastId)) await get().openProject(lastId);
+        } catch (e) {
+          set({ status: "error", loadError: e instanceof Error ? e.message : String(e) });
+        }
+    };
+
     const refreshList = async () => {
       const { projects, failed } = await repo.listProjects();
       set({ projects, corrupted: failed });
@@ -133,18 +148,14 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
       opening: false,
       save: { status: "saved" },
 
-      async init() {
-        set({ status: "loading" });
-        try {
-          await refreshList();
-          set({ activity: await repo.listActivity(), status: "ready" });
-          const lastId = last.get();
-          if (lastId && get().projects.some((p) => p.id === lastId)) await get().openProject(lastId);
-        } catch (e) {
-          set({ status: "error", loadError: e instanceof Error ? e.message : String(e) });
-        }
+      init() {
+        // Idempotent while in flight (React StrictMode mounts effects twice in dev).
+        if (initPromise) return initPromise;
+        initPromise = doInit().finally(() => {
+          initPromise = null;
+        });
+        return initPromise;
       },
-
       async createProject(name, description) {
         const p = newProject({ name, ...(description !== undefined ? { description } : {}) });
         await persistNow(p);
@@ -256,6 +267,7 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
       unassignSkill: (cid, sid) => mutate((p) => simple(ops.unassignSkill(p, cid, sid))),
       moveSkill: (cid, from, to) => mutate((p) => simple(ops.moveSkill(p, cid, from, to))),
       updateRules: (patch) => mutate((p) => ok({ project: ops.updateRules(p, patch), value: undefined })),
+      updateProjectMeta: (patch) => mutate((p) => ok({ project: ops.updateProjectMeta(p, patch), value: undefined })),
 
       checkImport(text) {
         const r = parseProjectJson(text);
