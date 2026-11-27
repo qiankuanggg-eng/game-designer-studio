@@ -1,0 +1,210 @@
+import { CURRENT_SCHEMA_VERSION, migrateToCurrent } from "./migrations";
+import { fail, ok, type Result } from "./result";
+import type {
+  Character,
+  CombatRules,
+  DamageFormula,
+  Effect,
+  Project,
+  ProjectDocument,
+  Skill,
+} from "./types";
+
+/**
+ * Structural parsing of untrusted JSON into a typed ProjectDocument.
+ *
+ * Blocks on: wrong types, missing fields, non-finite numbers, unknown effect
+ * types, duplicate IDs, and dangling skill references. Does NOT block on value
+ * ranges (e.g. negative HP) — those are value issues reported by
+ * validation.ts so a half-finished project can still round-trip.
+ *
+ * Error messages are written for designers: they name the entity and field.
+ */
+
+type Json = Record<string, unknown>;
+const MAX_ERRORS = 20;
+
+class Collector {
+  errors: string[] = [];
+  add(path: string, msg: string): void {
+    if (this.errors.length < MAX_ERRORS) this.errors.push(`${path}: ${msg}`);
+  }
+}
+
+const isObject = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
+
+function str(c: Collector, o: Json, key: string, path: string, fallback?: string): string {
+  const v = o[key];
+  if (typeof v === "string") return v;
+  if (v === undefined && fallback !== undefined) return fallback;
+  c.add(`${path}.${key}`, v === undefined ? "is missing" : "must be text");
+  return fallback ?? "";
+}
+
+function num(c: Collector, o: Json, key: string, path: string): number {
+  const v = o[key];
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  c.add(`${path}.${key}`, v === undefined ? "is missing" : "must be a finite number");
+  return 0;
+}
+
+function bool(c: Collector, o: Json, key: string, path: string, fallback?: boolean): boolean {
+  const v = o[key];
+  if (typeof v === "boolean") return v;
+  if (v === undefined && fallback !== undefined) return fallback;
+  c.add(`${path}.${key}`, v === undefined ? "is missing" : "must be true or false");
+  return fallback ?? false;
+}
+
+function arr(c: Collector, o: Json, key: string, path: string): unknown[] {
+  const v = o[key];
+  if (Array.isArray(v)) return v;
+  c.add(`${path}.${key}`, v === undefined ? "is missing" : "must be a list");
+  return [];
+}
+
+function label(o: Json, fallback: string): string {
+  return typeof o.name === "string" && o.name.trim() ? `${fallback} "${o.name}"` : fallback;
+}
+
+function parseEffect(c: Collector, raw: unknown, path: string): Effect | null {
+  if (!isObject(raw)) {
+    c.add(path, "must be an object");
+    return null;
+  }
+  switch (raw.type) {
+    case "damage":
+      return { type: "damage", multiplier: num(c, raw, "multiplier", path) };
+    default:
+      c.add(`${path}.type`, `unsupported effect type ${JSON.stringify(raw.type)}`);
+      return null;
+  }
+}
+
+function parseSkill(c: Collector, raw: unknown, index: number): Skill | null {
+  if (!isObject(raw)) {
+    c.add(`skills[${index}]`, "must be an object");
+    return null;
+  }
+  const path = label(raw, `skills[${index}]`);
+  const effects = arr(c, raw, "effects", path)
+    .map((e, i) => parseEffect(c, e, `${path}.effects[${i}]`))
+    .filter((e): e is Effect => e !== null);
+  return {
+    id: str(c, raw, "id", path),
+    name: str(c, raw, "name", path),
+    description: str(c, raw, "description", path, ""),
+    cooldown: num(c, raw, "cooldown", path),
+    canCrit: bool(c, raw, "canCrit", path, true),
+    effects,
+  };
+}
+
+function parseCharacter(c: Collector, raw: unknown, index: number): Character | null {
+  if (!isObject(raw)) {
+    c.add(`characters[${index}]`, "must be an object");
+    return null;
+  }
+  const path = label(raw, `characters[${index}]`);
+  const skillIds = arr(c, raw, "skillIds", path).filter((s, i): s is string => {
+    if (typeof s === "string") return true;
+    c.add(`${path}.skillIds[${i}]`, "must be a skill ID (text)");
+    return false;
+  });
+  return {
+    id: str(c, raw, "id", path),
+    name: str(c, raw, "name", path),
+    class: str(c, raw, "class", path, ""),
+    level: num(c, raw, "level", path),
+    hp: num(c, raw, "hp", path),
+    attack: num(c, raw, "attack", path),
+    defense: num(c, raw, "defense", path),
+    attackInterval: num(c, raw, "attackInterval", path),
+    critChance: num(c, raw, "critChance", path),
+    critMultiplier: num(c, raw, "critMultiplier", path),
+    skillIds,
+    notes: str(c, raw, "notes", path, ""),
+  };
+}
+
+function parseRules(c: Collector, raw: unknown): CombatRules {
+  const path = "rules";
+  if (!isObject(raw)) {
+    c.add(path, "must be an object");
+    return { damageFormula: "ratio", ratioK: 100, maxBattleTime: 300, maxEvents: 10000 };
+  }
+  let damageFormula: DamageFormula = "ratio";
+  if (raw.damageFormula === "subtractive" || raw.damageFormula === "ratio") damageFormula = raw.damageFormula;
+  else c.add(`${path}.damageFormula`, 'must be "subtractive" or "ratio"');
+  return {
+    damageFormula,
+    ratioK: num(c, raw, "ratioK", path),
+    maxBattleTime: num(c, raw, "maxBattleTime", path),
+    maxEvents: num(c, raw, "maxEvents", path),
+  };
+}
+
+function checkReferences(c: Collector, project: Project): void {
+  const ids = new Map<string, string>();
+  const claim = (id: string, owner: string) => {
+    if (id.trim() === "") return c.add(owner, "has an empty ID");
+    const prev = ids.get(id);
+    if (prev) c.add(owner, `has the same ID as ${prev}`);
+    else ids.set(id, owner);
+  };
+  project.skills.forEach((s) => claim(s.id, `Skill "${s.name}"`));
+  project.characters.forEach((ch) => claim(ch.id, `Character "${ch.name}"`));
+
+  const skillIds = new Set(project.skills.map((s) => s.id));
+  for (const ch of project.characters) {
+    const seen = new Set<string>();
+    for (const sid of ch.skillIds) {
+      if (!skillIds.has(sid)) c.add(`Character "${ch.name}"`, `references missing skill ID "${sid}"`);
+      if (seen.has(sid)) c.add(`Character "${ch.name}"`, `lists skill ID "${sid}" more than once`);
+      seen.add(sid);
+    }
+  }
+}
+
+/** Parses any supported schema version, migrating to current first. */
+export function parseProjectDocument(raw: unknown): Result<ProjectDocument> {
+  const migrated = migrateToCurrent(raw);
+  if (!migrated.ok) return migrated;
+  const doc = migrated.value;
+
+  if (doc.app !== undefined && doc.app !== "game-designer-studio")
+    return fail(`This file belongs to a different app (${JSON.stringify(doc.app)}).`);
+  if (!isObject(doc.project)) return fail('The file is missing its "project" object.');
+
+  const c = new Collector();
+  const p = doc.project;
+  const project: Project = {
+    id: str(c, p, "id", "project"),
+    name: str(c, p, "name", "project"),
+    description: str(c, p, "description", "project", ""),
+    createdAt: str(c, p, "createdAt", "project"),
+    updatedAt: str(c, p, "updatedAt", "project"),
+    isSample: bool(c, p, "isSample", "project", false),
+    rules: parseRules(c, p.rules),
+    skills: arr(c, p, "skills", "project")
+      .map((s, i) => parseSkill(c, s, i))
+      .filter((s): s is Skill => s !== null),
+    characters: arr(c, p, "characters", "project")
+      .map((ch, i) => parseCharacter(c, ch, i))
+      .filter((ch): ch is Character => ch !== null),
+  };
+  for (const key of ["createdAt", "updatedAt"] as const)
+    if (project[key] && Number.isNaN(Date.parse(project[key]))) c.add(`project.${key}`, "is not a valid date");
+
+  if (c.errors.length === 0) checkReferences(c, project);
+  if (c.errors.length > 0) {
+    if (c.errors.length >= MAX_ERRORS) c.errors.push(`…stopped after ${MAX_ERRORS} problems.`);
+    return { ok: false, errors: c.errors };
+  }
+  return ok({
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    app: "game-designer-studio",
+    ...(typeof doc.exportedAt === "string" ? { exportedAt: doc.exportedAt } : {}),
+    project,
+  });
+}
