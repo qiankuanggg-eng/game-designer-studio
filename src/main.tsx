@@ -42,6 +42,12 @@ const lazyRepo: ProjectRepository = {
   deleteProject: (id) => getRepo().then((r) => r.deleteProject(id)),
   addActivity: (e) => getRepo().then((r) => r.addActivity(e)),
   listActivity: (n) => getRepo().then((r) => r.listActivity(n)),
+  putRun: (x) => getRepo().then((r) => r.putRun(x)),
+  listRuns: (id) => getRepo().then((r) => r.listRuns(id)),
+  deleteRun: (id) => getRepo().then((r) => r.deleteRun(id)),
+  addSnapshot: (x) => getRepo().then((r) => r.addSnapshot(x)),
+  listSnapshots: (id) => getRepo().then((r) => r.listSnapshots(id)),
+  deleteSnapshot: (id) => getRepo().then((r) => r.deleteSnapshot(id)),
 };
 
 const store = createAppStore(lazyRepo, { lastProject });

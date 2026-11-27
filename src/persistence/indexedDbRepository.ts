@@ -1,6 +1,7 @@
 import { CURRENT_SCHEMA_VERSION } from "../domain/migrations";
 import { parseProjectDocument } from "../domain/schema";
-import type { Id, Project, ProjectDocument } from "../domain/types";
+import type { Id, Project, ProjectDocument, VersionSnapshot } from "../domain/types";
+import type { SimulationRun } from "../engine/run";
 import { ACTIVITY_LIMIT, summarize, type ActivityEntry, type ProjectRepository, type ProjectSummary } from "./types";
 
 /**
@@ -14,9 +15,11 @@ import { ACTIVITY_LIMIT, summarize, type ActivityEntry, type ProjectRepository, 
  */
 
 export const DB_NAME = "game-designer-studio";
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 const PROJECTS = "projects";
 const ACTIVITY = "activity";
+const RUNS = "runs";
+const SNAPSHOTS = "snapshots";
 
 function promisify<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -43,6 +46,9 @@ export function openDatabase(factory: IDBFactory = globalThis.indexedDB): Promis
       if (!db.objectStoreNames.contains(ACTIVITY)) {
         const store = db.createObjectStore(ACTIVITY, { autoIncrement: true });
         store.createIndex("at", "at");
+      }
+      for (const name of [RUNS, SNAPSHOTS]) {
+        if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: "id" }).createIndex("projectId", "projectId");
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -89,8 +95,18 @@ export async function createIndexedDbRepository(factory?: IDBFactory): Promise<P
     },
 
     async deleteProject(id: Id) {
-      const tx = db.transaction(PROJECTS, "readwrite");
+      const tx = db.transaction([PROJECTS, RUNS, SNAPSHOTS], "readwrite");
       tx.objectStore(PROJECTS).delete(id);
+      for (const name of [RUNS, SNAPSHOTS]) {
+        const req = tx.objectStore(name).index("projectId").openKeyCursor(id);
+        req.onsuccess = () => {
+          const c = req.result;
+          if (c) {
+            tx.objectStore(name).delete(c.primaryKey);
+            c.continue();
+          }
+        };
+      }
       await txDone(tx);
     },
 
@@ -131,6 +147,36 @@ export async function createIndexedDbRepository(factory?: IDBFactory): Promise<P
         };
       });
       return out;
+    },
+
+    async putRun(run: SimulationRun) {
+      const tx = db.transaction(RUNS, "readwrite");
+      tx.objectStore(RUNS).put(structuredClone(run));
+      await txDone(tx);
+    },
+    async listRuns(projectId: Id) {
+      const all = (await promisify(db.transaction(RUNS, "readonly").objectStore(RUNS).index("projectId").getAll(projectId))) as SimulationRun[];
+      return all.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    },
+    async deleteRun(id: Id) {
+      const tx = db.transaction(RUNS, "readwrite");
+      tx.objectStore(RUNS).delete(id);
+      await txDone(tx);
+    },
+    async addSnapshot(snapshot: VersionSnapshot) {
+      const tx = db.transaction(SNAPSHOTS, "readwrite");
+      // add() (not put) fails on an existing key → snapshots can't be overwritten.
+      tx.objectStore(SNAPSHOTS).add(structuredClone(snapshot));
+      await txDone(tx);
+    },
+    async listSnapshots(projectId: Id) {
+      const all = (await promisify(db.transaction(SNAPSHOTS, "readonly").objectStore(SNAPSHOTS).index("projectId").getAll(projectId))) as VersionSnapshot[];
+      return all.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    },
+    async deleteSnapshot(id: Id) {
+      const tx = db.transaction(SNAPSHOTS, "readwrite");
+      tx.objectStore(SNAPSHOTS).delete(id);
+      await txDone(tx);
     },
   };
 }

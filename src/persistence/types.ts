@@ -1,4 +1,5 @@
-import type { Id, Project, ProjectDocument } from "../domain/types";
+import type { Id, Project, ProjectDocument, VersionSnapshot } from "../domain/types";
+import type { SimulationRun } from "../engine/run";
 
 /** Lightweight row for the Workspace project list (avoids loading every project). */
 export interface ProjectSummary {
@@ -18,7 +19,8 @@ export type ActivityKind =
   | "projectDeleted"
   | "projectImported"
   | "projectExported"
-  | "sampleReset";
+  | "sampleReset"
+  | "snapshotCreated";
 
 /** Recent-activity entry. Stored separately from project documents. */
 export interface ActivityEntry {
@@ -43,6 +45,16 @@ export interface ProjectRepository {
   addActivity(entry: ActivityEntry): Promise<void>;
   /** Newest first. */
   listActivity(limit?: number): Promise<ActivityEntry[]>;
+
+  /** Simulation runs (newest first). Deleting a project deletes its runs and snapshots. */
+  putRun(run: SimulationRun): Promise<void>;
+  listRuns(projectId: Id): Promise<SimulationRun[]>;
+  deleteRun(id: Id): Promise<void>;
+
+  /** Version snapshots are immutable: putSnapshot refuses an existing ID. */
+  addSnapshot(snapshot: VersionSnapshot): Promise<void>;
+  listSnapshots(projectId: Id): Promise<VersionSnapshot[]>;
+  deleteSnapshot(id: Id): Promise<void>;
 }
 
 export function summarize(project: Project): ProjectSummary {
