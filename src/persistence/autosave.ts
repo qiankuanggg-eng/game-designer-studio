@@ -27,6 +27,8 @@ export interface Autosaver<T> {
   schedule(value: T): void;
   flush(): Promise<void>;
   retry(): Promise<void>;
+  /** Drops any pending (unsaved) value — used when the project is deleted or replaced. */
+  cancel(): Promise<void>;
   getState(): SaveState;
   dispose(): void;
 }
@@ -95,6 +97,14 @@ export function createAutosaver<T>({ save, delayMs = 600, onState, now = () => n
     flush: () => run(),
     async retry() {
       if (state.status === "error") await run();
+    },
+    async cancel() {
+      clearTimer();
+      latest = undefined;
+      // Wait for an in-flight write so the caller's delete/replace lands after it.
+      if (inFlight) await inFlight.catch(() => undefined);
+      latest = undefined;
+      set({ status: "saved" });
     },
     getState: () => state,
     dispose() {
