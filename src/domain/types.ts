@@ -1,0 +1,145 @@
+/**
+ * Domain model for Game Designer Studio — schema v1.
+ *
+ * Pure types only: no React, no storage. Every persisted entity has a stable
+ * string ID. `Effect` is a discriminated union on `type`; new effect kinds are
+ * added as new union members, so existing v1 data never needs migrating just
+ * because a new kind exists.
+ */
+
+export type Id = string;
+
+// ---------------------------------------------------------------------------
+// Effects
+// ---------------------------------------------------------------------------
+
+/** M1: the only implemented effect. Damage = attacker.attack × multiplier, then rules formula. */
+export interface DamageEffect {
+  type: "damage";
+  multiplier: number;
+}
+
+/**
+ * Union of all effect kinds. Planned members (not implemented, do not persist yet):
+ *   { type: "dot"; damagePerTick; tickInterval; duration }
+ *   { type: "buff" | "debuff"; stat; amount; duration }
+ *   { type: "dodge"; chance; duration }
+ *   { type: "armorBreak"; amount; duration }
+ *   { type: "resourceCost"; resource: "neili"; amount }
+ */
+export type Effect = DamageEffect;
+export type EffectType = Effect["type"];
+export const EFFECT_TYPES: readonly EffectType[] = ["damage"] as const;
+
+// ---------------------------------------------------------------------------
+// Entities
+// ---------------------------------------------------------------------------
+
+export interface Skill {
+  id: Id;
+  name: string;
+  description: string;
+  /** Seconds, >= 0. */
+  cooldown: number;
+  canCrit: boolean;
+  effects: Effect[];
+}
+
+export interface Character {
+  id: Id;
+  name: string;
+  class: string;
+  level: number;
+  hp: number;
+  attack: number;
+  defense: number;
+  /** Seconds between basic attacks, > 0. */
+  attackInterval: number;
+  /** Probability in [0, 1]. */
+  critChance: number;
+  critMultiplier: number;
+  /** Ordered; index 0 = highest cast priority. Each ID must reference a Skill in the same project. */
+  skillIds: Id[];
+  notes: string;
+}
+
+export type DamageFormula = "subtractive" | "ratio";
+
+/** Project-level combat rules. M1 stores/edits them; the M2 engine consumes them. */
+export interface CombatRules {
+  /**
+   * subtractive: max(1, attack × multiplier − defense)
+   * ratio:       max(1, attack × multiplier × K / (K + defense))
+   */
+  damageFormula: DamageFormula;
+  /** K for the ratio formula, > 0. Default 100. */
+  ratioK: number;
+  /** Seconds of simulated time before a battle is declared a draw (timeout). */
+  maxBattleTime: number;
+  /** Max processed events before a battle is declared a draw (safety cap). */
+  maxEvents: number;
+}
+
+export interface Project {
+  id: Id;
+  name: string;
+  description: string;
+  /** ISO 8601 timestamps. */
+  createdAt: string;
+  updatedAt: string;
+  /** True for the built-in demo project (editable demo data). */
+  isSample: boolean;
+  rules: CombatRules;
+  characters: Character[];
+  skills: Skill[];
+}
+
+/** On-disk / export envelope. `schemaVersion` drives migrations. */
+export interface ProjectDocument {
+  schemaVersion: number;
+  app: "game-designer-studio";
+  exportedAt?: string;
+  project: Project;
+}
+
+// ---------------------------------------------------------------------------
+// Reserved for M2/M3 — types only, no UI or persistence in M1.
+// ---------------------------------------------------------------------------
+
+export interface SimulationConfig {
+  projectId: Id;
+  attackerId: Id;
+  defenderId: Id;
+  battles: 100 | 1000 | 10000;
+  masterSeed: number;
+  /** Whether skills start ready at t=0 (default true) or start on cooldown. */
+  skillsReadyAtStart: boolean;
+}
+
+export type BattleOutcome = "attackerWin" | "defenderWin" | "draw";
+export type DrawReason = "simultaneousDeath" | "maxBattleTime" | "maxEvents";
+
+export interface SimulationResult {
+  config: SimulationConfig;
+  engineVersion: string;
+  requested: number;
+  completed: number;
+  /** False if cancelled; partial results must be labelled as incomplete. */
+  isComplete: boolean;
+  attackerWins: number;
+  defenderWins: number;
+  draws: number;
+  drawReasons: Record<DrawReason, number>;
+}
+
+export interface VersionSnapshot {
+  id: Id;
+  projectId: Id;
+  label: string;
+  createdAt: string;
+  engineVersion: string;
+  /** Deep-frozen copies at snapshot time. */
+  rules: Readonly<CombatRules>;
+  characters: readonly Readonly<Character>[];
+  skills: readonly Readonly<Skill>[];
+}
