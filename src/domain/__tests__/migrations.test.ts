@@ -85,5 +85,35 @@ describe("migration runner (skeleton for future versions)", () => {
     if (!r.ok) expect(r.errors[0]).toMatch(/boom/);
   });
 
-  it.todo("v1 → v2: add a fixture here when schema v2 ships");
+  it("migrates a full chain v0 → v1 → v2", () => {
+    const r = migrateToCurrent(V0_FIXTURE);
+    if (!r.ok) throw new Error(r.errors.join());
+    expect(r.value.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+  });
+});
+
+/** A real v1 file as exported by M1 (no balance targets). */
+const V1_FIXTURE = {
+  schemaVersion: 1,
+  app: "game-designer-studio",
+  exportedAt: "2026-11-27T12:00:00.000Z",
+  project: { ...V0_FIXTURE, description: "", isSample: false, rules: { damageFormula: "ratio", ratioK: 100, maxBattleTime: 300, maxEvents: 10000 } },
+};
+
+describe("migration v1 → v2 (balance targets)", () => {
+  it("adds unset balance targets — no default 50% target is assumed", () => {
+    const r = parseProjectDocument(V1_FIXTURE);
+    if (!r.ok) throw new Error(r.errors.join("\n"));
+    expect(r.value.schemaVersion).toBe(2);
+    expect(r.value.project.balance).toEqual({ winRate: null, maxDrawRate: null, durationS: null, matchups: [] });
+    expect(r.value.project.characters[0]!.name).toBe("Old Hero");
+  });
+
+  it("keeps existing balance data if a v1 file somehow already has it", () => {
+    const withBalance = structuredClone(V1_FIXTURE) as typeof V1_FIXTURE & { project: { balance?: unknown } };
+    withBalance.project.balance = { winRate: { min: 0.4, max: 0.6 }, maxDrawRate: null, durationS: null, matchups: [] };
+    const r = parseProjectDocument(withBalance);
+    if (!r.ok) throw new Error(r.errors.join());
+    expect(r.value.project.balance.winRate).toEqual({ min: 0.4, max: 0.6 });
+  });
 });

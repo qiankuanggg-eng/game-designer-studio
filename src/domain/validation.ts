@@ -1,4 +1,4 @@
-import type { Character, CombatRules, Effect, Id, Project, Skill } from "./types";
+import type { BalanceTargets, Character, CombatRules, Effect, Id, Project, Range, Skill } from "./types";
 
 /**
  * Value-level validation. These rules produce *issues* shown inline next to
@@ -13,7 +13,7 @@ export interface FieldIssue {
   message: string;
 }
 
-export type EntityKind = "character" | "skill" | "rules";
+export type EntityKind = "character" | "skill" | "rules" | "balance";
 
 export interface ProjectIssue extends FieldIssue {
   entity: EntityKind;
@@ -113,10 +113,29 @@ export function validateRules(rules: CombatRules): FieldIssue[] {
   return issues;
 }
 
+function checkRange(issues: FieldIssue[], field: string, r: Range | null, label: string, unit: "rate" | "seconds"): void {
+  if (!r) return;
+  if (!isFiniteNumber(r.min) || !isFiniteNumber(r.max)) return void issues.push({ field, message: `${label} must be finite numbers.` });
+  if (r.min > r.max) issues.push({ field, message: `${label}: minimum is above maximum.` });
+  if (unit === "rate" && (r.min < 0 || r.max > 1)) issues.push({ field, message: `${label} must be between 0% and 100%.` });
+  if (unit === "seconds" && r.min < 0) issues.push({ field, message: `${label} cannot be negative.` });
+}
+
+export function validateBalance(b: BalanceTargets): FieldIssue[] {
+  const issues: FieldIssue[] = [];
+  checkRange(issues, "winRate", b.winRate, "Win-rate target", "rate");
+  if (b.maxDrawRate !== null && (!isFiniteNumber(b.maxDrawRate) || b.maxDrawRate < 0 || b.maxDrawRate > 1))
+    issues.push({ field: "maxDrawRate", message: "Max draw rate must be between 0% and 100%." });
+  checkRange(issues, "durationS", b.durationS, "Duration target", "seconds");
+  b.matchups.forEach((m, i) => checkRange(issues, `matchups.${i}.winRate`, m.winRate, "Matchup win-rate target", "rate"));
+  return issues;
+}
+
 export function validateProject(project: Project): ProjectIssue[] {
   const skillIds = new Set(project.skills.map((s) => s.id));
   const out: ProjectIssue[] = [];
   for (const issue of validateRules(project.rules)) out.push({ ...issue, entity: "rules" });
+  for (const issue of validateBalance(project.balance)) out.push({ ...issue, entity: "balance" });
   for (const s of project.skills)
     for (const issue of validateSkill(s))
       out.push({ ...issue, entity: "skill", entityId: s.id, entityName: s.name });

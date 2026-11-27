@@ -1,4 +1,4 @@
-import { nowIso } from "./defaults";
+import { emptyBalanceTargets, nowIso } from "./defaults";
 import type { Character, Project, Skill } from "./types";
 
 /**
@@ -129,6 +129,7 @@ export function createSampleProject(): Project {
     updatedAt: ts,
     isSample: true,
     rules: { damageFormula: "subtractive", ratioK: 100, maxBattleTime: 300, maxEvents: 10_000 },
+    balance: emptyBalanceTargets(),
     skills: skills.map((s) => ({ ...s, effects: s.effects.map((e) => ({ ...e })) })),
     characters: characters.map((c) => ({ ...c, skillIds: [...c.skillIds] })),
   };

@@ -6,7 +6,8 @@ import { fail, ok, type Result } from "./result";
  *
  *   v0 — legacy/hand-written: a bare project object with no envelope and no
  *        `schemaVersion`; `rules` and `isSample` may be missing.
- *   v1 — current: `{ schemaVersion: 1, app, project }` (see ProjectDocument).
+ *   v1 — `{ schemaVersion: 1, app, project }` envelope.
+ *   v2 — adds `project.balance` (balance targets; all unset by default).
  *
  * Migrations operate on untyped JSON and run in order until the document
  * reaches CURRENT_SCHEMA_VERSION. Structural validation happens afterwards in
@@ -16,7 +17,7 @@ import { fail, ok, type Result } from "./result";
  * and add a fixture test in migrations.test.ts. Never edit a shipped migration.
  */
 
-export const CURRENT_SCHEMA_VERSION = 1;
+export const CURRENT_SCHEMA_VERSION = 2;
 
 type Json = Record<string, unknown>;
 
@@ -39,6 +40,16 @@ export const MIGRATIONS: readonly Migration[] = [
       project.rules = isObject(project.rules) ? { ...DEFAULT_RULES, ...project.rules } : { ...DEFAULT_RULES };
       if (typeof project.isSample !== "boolean") project.isSample = false;
       return { schemaVersion: 1, app: "game-designer-studio", project };
+    },
+  },
+  {
+    from: 1,
+    to: 2,
+    description: "Add balance targets (unset: no target is assumed).",
+    migrate(doc) {
+      const project = isObject(doc.project) ? { ...doc.project } : doc.project;
+      if (isObject(project) && !isObject(project.balance)) project.balance = { winRate: null, maxDrawRate: null, durationS: null, matchups: [] };
+      return { ...doc, schemaVersion: 2, project };
     },
   },
 ];

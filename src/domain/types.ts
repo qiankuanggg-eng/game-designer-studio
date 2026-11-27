@@ -80,6 +80,33 @@ export interface CombatRules {
   maxEvents: number;
 }
 
+export interface Range {
+  min: number;
+  max: number;
+}
+
+/**
+ * Balance targets (schema v2). Nothing is assumed: every target is optional and
+ * starts unset — 50% is NOT treated as optimal by default. Matchup targets
+ * override the project default for a specific A-vs-B pairing (order matters).
+ */
+export interface BalanceTargets {
+  /** Default acceptable win-rate range for side A, 0–1. */
+  winRate: Range | null;
+  /** Maximum acceptable draw rate, 0–1. */
+  maxDrawRate: number | null;
+  /** Acceptable mean battle duration, seconds. */
+  durationS: Range | null;
+  matchups: MatchupTarget[];
+}
+
+export interface MatchupTarget {
+  aId: Id;
+  bId: Id;
+  winRate: Range;
+  note: string;
+}
+
 export interface Project {
   id: Id;
   name: string;
@@ -90,6 +117,7 @@ export interface Project {
   /** True for the built-in demo project (editable demo data). */
   isSample: boolean;
   rules: CombatRules;
+  balance: BalanceTargets;
   characters: Character[];
   skills: Skill[];
 }
@@ -136,6 +164,7 @@ export interface VersionSnapshot {
   id: Id;
   projectId: Id;
   label: string;
+  note?: string;
   createdAt: string;
   engineVersion: string;
   /** Deep-frozen copies at snapshot time. */

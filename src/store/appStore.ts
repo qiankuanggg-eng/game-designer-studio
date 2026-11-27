@@ -4,7 +4,8 @@ import { cloneProjectWithNewIds, exportFileName, exportProjectJson, parseProject
 import * as ops from "@/domain/operations";
 import { fail, ok, type Result } from "@/domain/result";
 import { createSampleProject, SAMPLE_PROJECT_ID } from "@/domain/sample";
-import type { Character, CombatRules, Id, Project, Skill } from "@/domain/types";
+import type { BalanceTargets, Character, CombatRules, Id, Project, Range, Skill, VersionSnapshot } from "@/domain/types";
+import { createSnapshot as buildSnapshot } from "@/domain/versions";
 import { createAutosaver, type Autosaver, type SaveState } from "@/persistence/autosave";
 import { startJob as defaultStartJob, type RunningJob } from "@/engine/client";
 import type { SimJob } from "@/engine/jobs";
@@ -42,6 +43,8 @@ export interface AppState {
   save: SaveState;
   /** Saved simulation runs of the open project, newest first. */
   runs: SimulationRun[];
+  /** Immutable version snapshots of the open project, newest first. */
+  snapshots: VersionSnapshot[];
   /** The simulation currently running, if any (one at a time). */
   activeJob: { label: string; completed: number; requested: number; cancelling: boolean } | null;
 }
@@ -92,6 +95,11 @@ export interface AppActions {
   startDuel(req: DuelRequest): Result<Promise<DuelRun>>;
   cancelJob(): void;
   deleteRun(id: Id): Promise<void>;
+
+  updateBalance(patch: Partial<Omit<BalanceTargets, "matchups">>): Result<void>;
+  setMatchupTarget(aId: Id, bId: Id, winRate: Range | null, note?: string): Result<void>;
+  createSnapshot(label: string, note?: string): Promise<Result<VersionSnapshot>>;
+  deleteSnapshot(id: Id): Promise<void>;
 }
 
 export type AppStore = StoreApi<AppState & AppActions>;
@@ -176,6 +184,7 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
       opening: false,
       save: { status: "saved" },
       runs: [],
+      snapshots: [],
       activeJob: null,
 
       init() {
@@ -200,8 +209,8 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
         try {
           const doc = await repo.getProject(id);
           if (!doc) return fail("This project no longer exists.");
-          const runs = await repo.listRuns(id);
-          set({ current: doc.project, save: { status: "saved" }, runs });
+          const [runs, snapshots] = await Promise.all([repo.listRuns(id), repo.listSnapshots(id)]);
+          set({ current: doc.project, save: { status: "saved" }, runs, snapshots });
           last.set(id);
           await log("projectOpened", doc.project);
           return ok(doc.project);
@@ -214,7 +223,7 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
 
       async closeProject() {
         await saver.flush();
-        set({ current: null, runs: [] });
+        set({ current: null, runs: [], snapshots: [] });
         last.set(null);
       },
 
@@ -257,7 +266,7 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
         const summary = get().projects.find((p) => p.id === id);
         if (get().current?.id === id) {
           await saver.cancel();
-          set({ current: null, save: { status: "saved" }, runs: [] });
+          set({ current: null, save: { status: "saved" }, runs: [], snapshots: [] });
           last.set(null);
         }
         await repo.deleteProject(id);
@@ -385,6 +394,24 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
       async deleteRun(id) {
         await repo.deleteRun(id);
         set((s) => ({ runs: s.runs.filter((r) => r.id !== id) }));
+      },
+
+      updateBalance: (patch) => mutate((p) => ok({ project: ops.updateBalance(p, patch), value: undefined })),
+      setMatchupTarget: (aId, bId, winRate, note) => mutate((p) => simple(ops.setMatchupTarget(p, aId, bId, winRate, note))),
+
+      async createSnapshot(label, note) {
+        const p = get().current;
+        if (!p) return fail("No project is open.");
+        const snap = buildSnapshot(p, label, ENGINE_VERSION, note);
+        await repo.addSnapshot(snap);
+        set((s) => ({ snapshots: [snap, ...s.snapshots] }));
+        await log("snapshotCreated", { id: p.id, name: `${p.name} — ${snap.label}` });
+        return ok(snap);
+      },
+
+      async deleteSnapshot(id) {
+        await repo.deleteSnapshot(id);
+        set((s) => ({ snapshots: s.snapshots.filter((x) => x.id !== id) }));
       },
     };
   });

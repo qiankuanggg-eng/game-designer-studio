@@ -1,6 +1,7 @@
 import { CURRENT_SCHEMA_VERSION, migrateToCurrent } from "./migrations";
 import { fail, ok, type Result } from "./result";
 import type {
+  BalanceTargets,
   Character,
   CombatRules,
   DamageFormula,
@@ -144,6 +145,44 @@ function parseRules(c: Collector, raw: unknown): CombatRules {
   };
 }
 
+function parseRange(c: Collector, raw: unknown, path: string): { min: number; max: number } | null {
+  if (raw === null || raw === undefined) return null;
+  if (!isObject(raw)) {
+    c.add(path, "must be an object with min and max, or null");
+    return null;
+  }
+  return { min: num(c, raw, "min", path), max: num(c, raw, "max", path) };
+}
+
+function parseBalance(c: Collector, raw: unknown): BalanceTargets {
+  const path = "balance";
+  if (!isObject(raw)) {
+    c.add(path, "must be an object");
+    return { winRate: null, maxDrawRate: null, durationS: null, matchups: [] };
+  }
+  const maxDraw = raw.maxDrawRate;
+  if (maxDraw !== null && maxDraw !== undefined && !(typeof maxDraw === "number" && Number.isFinite(maxDraw)))
+    c.add(`${path}.maxDrawRate`, "must be a finite number or null");
+  return {
+    winRate: parseRange(c, raw.winRate, `${path}.winRate`),
+    maxDrawRate: typeof maxDraw === "number" && Number.isFinite(maxDraw) ? maxDraw : null,
+    durationS: parseRange(c, raw.durationS, `${path}.durationS`),
+    matchups: arr(c, raw, "matchups", path).flatMap((m, i) => {
+      const mp = `${path}.matchups[${i}]`;
+      if (!isObject(m)) {
+        c.add(mp, "must be an object");
+        return [];
+      }
+      const winRate = parseRange(c, m.winRate, `${mp}.winRate`);
+      if (!winRate) {
+        c.add(`${mp}.winRate`, "is required");
+        return [];
+      }
+      return [{ aId: str(c, m, "aId", mp), bId: str(c, m, "bId", mp), winRate, note: str(c, m, "note", mp, "") }];
+    }),
+  };
+}
+
 function checkReferences(c: Collector, project: Project): void {
   const ids = new Map<string, string>();
   const claim = (id: string, owner: string) => {
@@ -164,6 +203,10 @@ function checkReferences(c: Collector, project: Project): void {
       seen.add(sid);
     }
   }
+  const charIds = new Set(project.characters.map((ch) => ch.id));
+  project.balance.matchups.forEach((m, i) => {
+    if (!charIds.has(m.aId) || !charIds.has(m.bId)) c.add(`balance.matchups[${i}]`, "references a missing character");
+  });
 }
 
 /** Parses any supported schema version, migrating to current first. */
@@ -186,6 +229,7 @@ export function parseProjectDocument(raw: unknown): Result<ProjectDocument> {
     updatedAt: str(c, p, "updatedAt", "project"),
     isSample: bool(c, p, "isSample", "project", false),
     rules: parseRules(c, p.rules),
+    balance: parseBalance(c, p.balance),
     skills: arr(c, p, "skills", "project")
       .map((s, i) => parseSkill(c, s, i))
       .filter((s): s is Skill => s !== null),

@@ -1,7 +1,7 @@
 import { nowIso } from "./defaults";
 import { createId } from "./ids";
 import { fail, ok, type Result } from "./result";
-import type { Character, CombatRules, Id, Project, Skill } from "./types";
+import type { BalanceTargets, Character, CombatRules, Id, Project, Range, Skill } from "./types";
 
 /**
  * Immutable project operations. Every function returns a new Project (with
@@ -17,6 +17,17 @@ export function updateProjectMeta(p: Project, patch: Partial<Pick<Project, "name
 
 export function updateRules(p: Project, patch: Partial<CombatRules>): Project {
   return touch(p, { rules: { ...p.rules, ...patch } });
+}
+
+export function updateBalance(p: Project, patch: Partial<Omit<BalanceTargets, "matchups">>): Project {
+  return touch(p, { balance: { ...p.balance, ...patch } });
+}
+
+/** Sets (or with `null` clears) the win-rate target for an ordered A-vs-B matchup. */
+export function setMatchupTarget(p: Project, aId: Id, bId: Id, winRate: Range | null, note = ""): Result<Project> {
+  if (!p.characters.some((c) => c.id === aId) || !p.characters.some((c) => c.id === bId)) return fail("Character not found.");
+  const rest = p.balance.matchups.filter((m) => !(m.aId === aId && m.bId === bId));
+  return ok(touch(p, { balance: { ...p.balance, matchups: winRate ? [...rest, { aId, bId, winRate, note }] : rest } }));
 }
 
 // ---------------------------------------------------------------------------
@@ -55,7 +66,13 @@ export function duplicateCharacter(p: Project, id: Id): Result<{ project: Projec
 
 export function deleteCharacter(p: Project, id: Id): Result<Project> {
   if (!p.characters.some((c) => c.id === id)) return fail("Character not found.");
-  return ok(touch(p, { characters: p.characters.filter((c) => c.id !== id) }));
+  return ok(
+    touch(p, {
+      characters: p.characters.filter((c) => c.id !== id),
+      // Matchup targets that name the deleted character are removed with it.
+      balance: { ...p.balance, matchups: p.balance.matchups.filter((m) => m.aId !== id && m.bId !== id) },
+    }),
+  );
 }
 
 // ---------------------------------------------------------------------------

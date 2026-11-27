@@ -2,6 +2,7 @@ import { IDBFactory } from "fake-indexeddb";
 import { describe, expect, it } from "vitest";
 import { exportProjectJson } from "@/domain/io";
 import { createSampleProject, SAMPLE_PROJECT_ID } from "@/domain/sample";
+import { snapshotAsProject } from "@/domain/versions";
 import { createIndexedDbRepository } from "@/persistence/indexedDbRepository";
 import { createMemoryRepository } from "@/persistence/memoryRepository";
 import type { ProjectRepository } from "@/persistence/types";
@@ -197,5 +198,38 @@ describe("app store — simulations", () => {
     expect(run.isComplete).toBe(false);
     expect(run.completed < 10000).toBe(true);
     expect(run.battles.outcome).toHaveLength(run.completed);
+  });
+});
+
+describe("app store — versions and balance targets", () => {
+  it("snapshots are stored, survive reload, and A/B runs use the snapshot data", async () => {
+    const factory = new IDBFactory();
+    const last = memLast();
+    const first = await setup(await createIndexedDbRepository(factory), last);
+    await first.s().openSample();
+    const snap = unwrap(await first.s().createSnapshot("Before nerf", "baseline"));
+    unwrap(first.s().updateCharacter("sample-char-guardian", { defense: 40 }));
+    await first.s().flushSave();
+
+    const second = await setup(await createIndexedDbRepository(factory), last);
+    expect(second.s().snapshots.map((x) => x.label)).toEqual(["Before nerf"]);
+    const project = snapshotAsProject(second.s().current!, second.s().snapshots[0]!);
+    const req = { aId: "sample-char-guardian", bId: "sample-char-assassin", battles: 200, masterSeed: 11, skillsReadyAtStart: true };
+    const oldRun = await unwrap(second.s().startDuel({ ...req, source: { snapshotId: snap.id, label: snap.label, project } }));
+    const newRun = await unwrap(second.s().startDuel(req));
+    expect(oldRun.inputs.a.defense).toBe(70);
+    expect(newRun.inputs.a.defense).toBe(40);
+    expect(oldRun.source).toEqual({ type: "snapshot", snapshotId: snap.id, label: "Before nerf" });
+  });
+
+  it("matchup targets are set, cleared, and removed with their character", async () => {
+    const { s } = await setup();
+    await s().openSample();
+    unwrap(s().setMatchupTarget("sample-char-bandit", "sample-char-guardian", { min: 0.6, max: 0.8 }, "designed counter"));
+    unwrap(s().updateBalance({ winRate: { min: 0.4, max: 0.6 } }));
+    expect(s().current!.balance.matchups).toHaveLength(1);
+    unwrap(s().deleteCharacter("sample-char-guardian"));
+    expect(s().current!.balance.matchups).toEqual([]);
+    expect(s().current!.balance.winRate).toEqual({ min: 0.4, max: 0.6 });
   });
 });

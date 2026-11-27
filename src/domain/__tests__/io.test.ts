@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cloneProjectWithNewIds, exportFileName, exportProjectJson, parseProjectJson, planImport } from "../io";
+import { CURRENT_SCHEMA_VERSION } from "../migrations";
 import { createSampleProject } from "../sample";
 
 describe("JSON export / import round-trip", () => {
@@ -10,7 +11,7 @@ describe("JSON export / import round-trip", () => {
     expect(parsed.ok).toBe(true);
     if (parsed.ok) {
       expect(parsed.value.project).toEqual(project);
-      expect(parsed.value.schemaVersion).toBe(1);
+      expect(parsed.value.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
       expect(parsed.value.exportedAt).toBe("2026-01-01T00:00:00.000Z");
     }
   });
@@ -100,5 +101,15 @@ describe("import planning", () => {
     expect(copy.characters.every((c) => c.skillIds.every((s) => newSkillIds.has(s)))).toBe(true);
     // Copy must still be importable.
     expect(parseProjectJson(exportProjectJson(copy)).ok).toBe(true);
+  });
+});
+
+describe("balance targets in import", () => {
+  it("rejects matchup targets that reference missing characters", () => {
+    const doc = JSON.parse(exportProjectJson(createSampleProject())) as { project: { balance: { matchups: unknown[] } } };
+    doc.project.balance.matchups = [{ aId: "ghost", bId: "sample-char-bandit", winRate: { min: 0.4, max: 0.6 }, note: "" }];
+    const r = parseProjectJson(JSON.stringify(doc));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors[0]).toMatch(/missing character/);
   });
 });

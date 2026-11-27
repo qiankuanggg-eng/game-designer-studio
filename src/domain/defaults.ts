@@ -1,5 +1,5 @@
 import { createId } from "./ids";
-import type { Character, CombatRules, Project, Skill } from "./types";
+import type { BalanceTargets, Character, CombatRules, Project, Skill } from "./types";
 
 export const DEFAULT_RULES: Readonly<CombatRules> = Object.freeze({
   damageFormula: "ratio",
@@ -7,6 +7,8 @@ export const DEFAULT_RULES: Readonly<CombatRules> = Object.freeze({
   maxBattleTime: 300,
   maxEvents: 10_000,
 });
+
+export const emptyBalanceTargets = (): BalanceTargets => ({ winRate: null, maxDrawRate: null, durationS: null, matchups: [] });
 
 export function nowIso(): string {
   return new Date().toISOString();
@@ -22,6 +24,7 @@ export function createProject(input: { name: string; description?: string }): Pr
     updatedAt: ts,
     isSample: false,
     rules: { ...DEFAULT_RULES },
+    balance: emptyBalanceTargets(),
     characters: [],
     skills: [],
   };
