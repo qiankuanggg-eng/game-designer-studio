@@ -1,0 +1,15 @@
+{
+  "name": "game-designer-studio",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Game Designer Studio — Design. Simulate. Balance.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}
