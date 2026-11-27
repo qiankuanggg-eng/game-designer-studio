@@ -1,0 +1,54 @@
+# Raw output of: npx tsx scripts/case-study.ts   (engine 1.0.0, 2026-11-27)
+Seed 20261127. 10,000 battles per row, except the parameter sweeps in sections 2–3 (4,000). Rates are for the first-named character (side A).
+
+1) Baseline
+Guardian vs Assassin               100.0%  [100.0%–100.0%]  draws 0.0%  mean 31.2s
+
+2) Lever A — lower Guardian defense (4,000 battles per row)
+Guardian DEF 70                    100.0%  [99.9%–100.0%]  draws 0.0%  mean 31.2s
+Guardian DEF 65                    100.0%  [99.9%–100.0%]  draws 0.0%  mean 31.2s
+Guardian DEF 60                    100.0%  [99.9%–100.0%]  draws 0.0%  mean 31.2s
+Guardian DEF 55                    100.0%  [99.9%–100.0%]  draws 0.0%  mean 31.2s
+Guardian DEF 50                     90.6%  [89.7%–91.5%]  draws 0.0%  mean 31.2s
+Guardian DEF 49                     78.2%  [76.9%–79.5%]  draws 0.0%  mean 31.1s
+Guardian DEF 48                     60.3%  [58.7%–61.8%]  draws 0.0%  mean 30.9s
+Guardian DEF 47                     39.3%  [37.8%–40.8%]  draws 0.6%  mean 30.4s
+Guardian DEF 46                     22.5%  [21.2%–23.8%]  draws 0.5%  mean 29.5s
+Guardian DEF 45                     10.0%  [9.1%–10.9%]  draws 0.8%  mean 28.3s
+
+3) Lever B — raise Shadow Needle multiplier, Assassin's fast skill (4,000 battles per row)
+Needle ×1.4                        100.0%  [99.9%–100.0%]  draws 0.0%  mean 31.2s
+Needle ×1.6                        100.0%  [99.9%–100.0%]  draws 0.0%  mean 31.2s
+Needle ×1.8                        100.0%  [99.9%–100.0%]  draws 0.0%  mean 31.2s
+Needle ×1.9                         99.9%  [99.7%–99.9%]  draws 0.0%  mean 31.2s
+Needle ×2                           98.6%  [98.2%–98.9%]  draws 0.0%  mean 31.2s
+Needle ×2.1                         94.0%  [93.2%–94.7%]  draws 0.0%  mean 31.2s
+Needle ×2.2                         84.4%  [83.2%–85.5%]  draws 0.0%  mean 31.1s
+Needle ×2.3                         60.7%  [59.1%–62.2%]  draws 0.0%  mean 30.7s
+Needle ×2.4                         42.3%  [40.8%–43.8%]  draws 0.0%  mean 30.0s
+Needle ×2.5                         25.9%  [24.5%–27.2%]  draws 0.1%  mean 28.8s
+Needle ×2.6                         10.9%  [10.0%–11.9%]  draws 0.0%  mean 27.2s
+
+4) Candidates hitting the 55–70% target (10,000 battles)
+A: Guardian DEF 70 → 48             59.9%  [58.9%–60.9%]  draws 0.1%  mean 30.9s
+B: Shadow Needle ×1.4 → ×2.3        60.7%  [59.7%–61.6%]  draws 0.0%  mean 30.7s
+
+5) Side effects on other designed matchups (10,000 battles each)
+Bandit vs Guardian (Bandit should win)   base 100.0% | A 100.0% | B 100.0%
+Swordsman vs Guardian                    base   0.0% | A 100.0% | B   0.0%
+Assassin vs Bandit (Assassin should win) base  76.5% | A  76.5% | B  96.0%
+Swordsman vs Assassin                    base  84.6% | A  84.6% | B  11.3%
+Encounter full clear (hero + Iron Vambraces)  base 32.8% | A 32.8% | B 0.0%  [B: 0.0%–0.0%]
+
+6) Sensitivity — how far the result moves for a one-step change (10,000 battles per row)
+Guardian DEF 47                     39.3%  [38.3%–40.2%]  draws 0.5%  mean 30.4s
+Guardian DEF 48                     59.9%  [58.9%–60.9%]  draws 0.1%  mean 30.9s
+Guardian DEF 49                     77.8%  [77.0%–78.6%]  draws 0.0%  mean 31.1s
+Needle ×2.2                         84.2%  [83.5%–84.9%]  draws 0.0%  mean 31.1s
+Needle ×2.3                         60.7%  [59.7%–61.6%]  draws 0.0%  mean 30.7s
+Needle ×2.4                         41.9%  [41.0%–42.9%]  draws 0.0%  mean 29.9s
+
+7) Final A/B — same seed, 10,000 battles, before vs after (option A)
+Before (v1)                        100.0%  [100.0%–100.0%]  draws 0.0%  mean 31.2s
+After  (DEF 48)                     59.9%  [58.9%–60.9%]  draws 0.1%  mean 30.9s
+Change -40.1 pts; intervals overlap: no (difference is likely real)
