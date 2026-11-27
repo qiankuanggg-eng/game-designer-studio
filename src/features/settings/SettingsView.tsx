@@ -1,4 +1,8 @@
+import { FileDown } from "lucide-react";
 import { useId } from "react";
+import { Button } from "@/components/ui/button";
+import { toUnityExport, unityFileName } from "@/engine/unityExport";
+import { downloadText } from "@/lib/download";
 import { NumberField, TextAreaField, TextField } from "@/components/common/fields";
 import { PageHeader } from "@/components/common/states";
 import type { CombatRules, DamageFormula, Range } from "@/domain/types";
@@ -114,6 +118,21 @@ export function SettingsView() {
         </section>
 
         <BalanceTargetsSection />
+
+        <section aria-labelledby="unity-h" className="flex flex-col gap-2">
+          <h2 id="unity-h" className="text-sm font-semibold">
+            Export for Unity <span className="ml-1 rounded bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground">Preview</span>
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            JSON shaped for Unity's JsonUtility (characters with base and effective stats, skills, items, encounters, rules). Matching C# classes are in{" "}
+            <code className="rounded bg-muted px-1 text-xs">docs/unity/GdsData.cs</code> in the project repository; they have not been tested inside Unity yet. The regular project export (top bar) stays the format for re-importing here.
+          </p>
+          <div>
+            <Button variant="outline" size="sm" onClick={() => downloadText(unityFileName(project), JSON.stringify(toUnityExport(project), null, 2), "application/json")}>
+              <FileDown aria-hidden /> Export for Unity
+            </Button>
+          </div>
+        </section>
 
         <section aria-labelledby="limits-h" className="flex flex-col gap-3">
           <h2 id="limits-h" className="text-sm font-semibold">
