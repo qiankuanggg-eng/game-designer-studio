@@ -15,11 +15,11 @@ Status legend: ✅ done & verified · 🟡 partial · ⏳ not started · ⛔ blo
 | 7 | JSON import/export | ✅ (logic) / ⛔ (UI) | Round-trip identical; readable errors; conflict → user chooses Replace / Import as copy / Cancel |
 | 8 | Dark Wuxia sample project + reset | ✅ (data) / ⛔ (UI) | Fixed IDs; validates with 0 issues |
 | 9 | Dashboard metrics | ✅ (logic) / ⛔ (UI) | All derived from data |
-| 10 | Zustand store + IndexedDB autosave (debounced) + Saved/Saving/Error | ⛔ | Reload restores everything |
+| 10 | Zustand store + IndexedDB autosave (debounced) + Saved/Saving/Error | 🟡 repository + autosave ✅ / Zustand store ⛔ | Reload restores everything (repository verified across a real page reload in Chromium; see D-15) |
 | 11 | App shell: nav, table + Inspector, Project Settings, Planned modules, a11y, empty/loading/error states | ⛔ | Keyboard-only usable; AA contrast; states present in every live view |
 | 12 | Playwright path: open sample → new character → bind skill → reload → data persists | ⛔ | Passes in CI-like local run |
 
-Items 10–12 are blocked by **D-01**.
+Items 10 (store part), 11 and 12 are blocked by **D-01**.
 
 ## M2 — Combat Lab (engine)
 - Standalone pure-TS engine (`src/engine`, no React), event-driven time, 1v1.
@@ -82,11 +82,15 @@ Bandit ──beats──▶ Guardian ──beats──▶ Assassin ──beats�
 | D-09 | Default rules for new projects: `ratio`, K=100, maxBattleTime 300s, maxEvents 10,000. Sample project uses `subtractive` (see Sample design). | Ratio avoids the defense cliff; the sample shows why the toggle matters. |
 | D-10 | Value rules beyond spec: crit multiplier ≥ 1, level integer ≥ 1, attack/defense ≥ 0, damage multiplier ≥ 0, at least one effect per skill, maxEvents integer. | Prevent nonsensical inputs; open to product-owner review. |
 | D-11 | **Accent contrast:** `#8B5CF6` is 4.39:1 on bg and 3.94:1 on surface (below AA 4.5:1 for body text); white on it is 4.23:1. Proposal: keep `#8B5CF6` for borders, focus rings, icons and large text (≥ 3:1 OK); use `#A78BFA` for accent text (6.83 / 6.12:1) and `#7C3AED` for filled primary buttons with white text (5.70:1). | Spec requires WCAG AA. Needs designer sign-off. |
+| D-13 | IndexedDB via the **native API** (`src/persistence/indexedDbRepository.ts`), not `idb`/Dexie. Store layout version (`DB_VERSION`) is separate from document `schemaVersion`; documents are migrated on read and corrupted records are listed as `failed` instead of crashing the Workspace. | No registry access; the spec allows idb/Dexie but doesn't require them. Behind a `ProjectRepository` interface, so swapping to `idb` later touches one file. |
+| D-14 | Autosave status model: `saved` / `pending` / `saving` / `error`; UI shows "Saved", "Saving…" (pending+saving) and "Save failed" + Retry, always with text and icon. 600 ms debounce, latest value wins, writes never overlap, failed value kept for retry, `flush()` on project switch / page hide. Recent activity is a separate store capped at 50 entries. | Spec: debounced autosave with visible state; no silent data loss. |
+| D-15 | The native IndexedDB repository was exercised in real Chromium 158 (preinstalled Playwright browser) with a temporary out-of-repo harness: write → page reload → read back identical, activity cap/order, delete. The harness is not committed; a proper Vitest + fake-indexeddb test and the Playwright e2e path replace it once deps install. | Real runtime check now without committing ad-hoc tooling. |
 | D-12 | Muted text `#9297A5`: 6.36:1 on bg, 5.71:1 on surface — passes AA. | Measured with the WCAG relative-luminance formula. |
 
 ## TODO
 - [ ] Install deps (Vite, React types, Tailwind 4 + `@tailwindcss/vite`, shadcn/ui init, lucide-react, recharts, zustand, idb, vitest, fake-indexeddb, @playwright/test) and commit lockfile.
 - [ ] Re-run domain tests with real Vitest; delete nothing from tests.
-- [ ] Store + persistence, app shell, all M1 views, Playwright path (items 10–12).
-- [ ] Recent-activity log (per-project event list, stored in IndexedDB, not in the project document).
+- [ ] Zustand store wrapping domain/operations + repository + autosaver; app shell, all M1 views, Playwright path (items 10–12).
+- [x] Recent-activity log storage (separate IndexedDB store, capped at 50). UI pending.
+- [ ] Add Vitest + fake-indexeddb test for `indexedDbRepository` (replaces D-15 harness).
 - [ ] Product-owner review: D-10 value rules, D-11 accent variants.

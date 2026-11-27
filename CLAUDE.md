@@ -34,7 +34,8 @@ src/domain/     Pure TS. No React, no storage, no DOM APIs except crypto.randomU
   operations.ts   Immutable CRUD / duplicate / assign / reorder / delete-with-refs / query
   stats.ts        Dashboard metrics, derived only
   sample.ts       Built-in Dark Wuxia demo project (fixed IDs)
-src/store/      (planned) Zustand store = thin wrapper over domain/operations + debounced IndexedDB persistence
+src/persistence/ ProjectRepository interface, memory + native IndexedDB implementations, debounced autosaver
+src/store/      (planned) Zustand store = thin wrapper over domain/operations + persistence
 src/engine/     (M2) Pure TS combat engine, runs in a Web Worker
 src/features/   (planned) workspace, dashboard, characters, skills, settings
 src/components/ (planned) shadcn/ui primitives + app shell
