@@ -7,19 +7,28 @@ Status legend: ✅ done & verified · 🟡 partial · ⏳ not started · ⛔ blo
 | # | Deliverable | Status | Acceptance criteria |
 |---|---|---|---|
 | 1 | Repo init, CLAUDE.md, ROADMAP | ✅ | Local git history, no remote |
-| 2 | Versioned schema v1 + migration chain | ✅ | `schemaVersion` envelope; v0→v1 migration; runner rejects newer/missing/broken steps (tested) |
-| 3 | Domain model: Project / Character / Skill / Effect union / CombatRules; reserved SimulationConfig, SimulationResult, VersionSnapshot | ✅ | strict `tsc` passes |
-| 4 | Validation (inline value issues) | ✅ | hp & attackInterval > 0, probabilities in [0,1], cooldown ≥ 0, finite numbers, crit multiplier ≥ 1, integer level/maxEvents, duplicate/dangling skill refs |
-| 5 | CRUD, duplicate, search, filter, sort (pure functions) | ✅ | Immutable; tested |
-| 6 | Referenced-skill deletion | ✅ (logic) / ⛔ (dialog) | Lists referencing characters; deletion refused unless `removeReferences` confirmed |
-| 7 | JSON import/export | ✅ (logic) / ⛔ (UI) | Round-trip identical; readable errors; conflict → user chooses Replace / Import as copy / Cancel |
-| 8 | Dark Wuxia sample project + reset | ✅ (data) / ⛔ (UI) | Fixed IDs; validates with 0 issues |
-| 9 | Dashboard metrics | ✅ (logic) / ⛔ (UI) | All derived from data |
-| 10 | Zustand store + IndexedDB autosave (debounced) + Saved/Saving/Error | 🟡 repository + autosave ✅ / Zustand store ⛔ | Reload restores everything (repository verified across a real page reload in Chromium; see D-15) |
-| 11 | App shell: nav, table + Inspector, Project Settings, Planned modules, a11y, empty/loading/error states | ⛔ | Keyboard-only usable; AA contrast; states present in every live view |
-| 12 | Playwright path: open sample → new character → bind skill → reload → data persists | ⛔ | Passes in CI-like local run |
+| 2 | Versioned schema v1 + migration chain | ✅ | `schemaVersion` envelope; v0→v1 migration; runner rejects newer/missing/broken steps (unit-tested) |
+| 3 | Domain model incl. Effect union; reserved SimulationConfig / SimulationResult / VersionSnapshot | ✅ | strict `tsc -b` passes |
+| 4 | Validation, shown inline next to fields | ✅ | Unit-tested; inline errors with icon + text, `aria-invalid` / `aria-describedby` |
+| 5 | CRUD, duplicate, search, filter, sort | ✅ | Unit + store tests; Characters (search, class filter, 9 sortable columns) and Skills (search, used/unused filter, sortable) |
+| 6 | Referenced-skill deletion | ✅ | Dialog lists referencing characters + priority; "Remove from characters & delete" or Cancel (e2e) |
+| 7 | JSON import/export | ✅ | Round-trip identical (unit); invalid → readable errors; same ID → Replace / Import as copy / Cancel; Cancel changes nothing (e2e) |
+| 8 | Dark Wuxia sample + reset (confirm) | ✅ | "Demo data · editable" badge in top bar, workspace and dashboard |
+| 9 | Dashboard | ✅ | Characters, skills, unused skills, characters without skills, validation issues (linked to the entity), class distribution, rules summary — all derived |
+| 10 | Store + IndexedDB autosave + Saved/Saving/Error | ✅ | 600 ms debounce; reload restores last project, view and selection (store test + e2e) |
+| 11 | App shell, Planned modules, a11y, states | ✅ | axe: 0 WCAG 2.1 A/AA violations on 5 views; keyboard e2e (skip link, row arrows); tablet landscape 1024×768 checked by screenshot |
+| 12 | Playwright path: open sample → new character → bind skill → reload → persists | ✅ | Passes (also checks priority order and HP survive reload) |
 
-Items 10 (store part), 11 and 12 are blocked by **D-01**.
+**Verification (2026-11-27, run in the build sandbox):** `npm run typecheck` 0 errors · `npm test` 68 passed, 1 todo · `npm run build` OK (JS 508 kB / 156 kB gzip) · `npm run e2e` 9/9 passed, two consecutive runs.
+
+### M1 known issues / limits
+- JS bundle is 508 kB (Vite warns above 500 kB). Code-split per view in M2 when the engine/worker lands.
+- axe scans default view states only; open dialogs/menus were not scanned. Radix primitives handle focus trapping, but a manual screen-reader pass (NVDA/VoiceOver) has not been done.
+- Below ~1024 px wide the table area scrolls horizontally; phones are out of scope.
+- No undo/redo. Destructive actions are confirmed instead.
+- Inline name edits in Project Settings allow an empty name (shown as an error) while typing; Workspace rename refuses empty names.
+- If you click "Open sample project" and immediately navigate elsewhere, you are taken to the Dashboard when it finishes opening.
+- Storage is per browser profile. Clearing site data deletes projects — export JSON to back up.
 
 ## M2 — Combat Lab (engine)
 - Standalone pure-TS engine (`src/engine`, no React), event-driven time, 1v1.
@@ -71,9 +80,9 @@ Bandit ──beats──▶ Guardian ──beats──▶ Assassin ──beats�
 
 | ID | Decision | Reason |
 |---|---|---|
-| D-01 | **Initial session could not install packages** (no registry access). Built only the framework-free domain layer with the preinstalled TypeScript 6.0.3. Did not substitute another UI stack. | Substituting packages would violate the agreed stack and cause rework. Domain code is stack-independent and fully reusable. |
-| D-02 | Tests are written against the Vitest API. In the blocked session they were executed via a temporary, out-of-repo shim (esbuild + `node:test`); they must be re-run with real Vitest once installed. | Real execution of the test logic now, without committing a fake test framework. |
-| D-03 | No `package.json` dependencies pinned except `typescript`. | Can't verify versions or produce a lockfile offline; pinning unverified versions would be guessing. |
+| D-01 | *(Resolved)* The first part of the session had no registry access, so the framework-free domain layer was built first with the preinstalled TypeScript. Network access was enabled later in the same session and the agreed stack was installed — no substitute stack was used. | Substituting packages would violate the agreed stack and cause rework. Domain code is stack-independent and fully reusable. |
+| D-02 | *(Resolved)* Tests were first run through a temporary out-of-repo shim; they now run on real Vitest 5 with identical results. | Real execution of the test logic now, without committing a fake test framework. |
+| D-03 | *(Resolved)* All dependencies pinned exactly; lockfile committed. | |
 | D-04 | Added `Project.isSample: boolean`. | Lets the UI label demo data and offer "Reset sample" without name heuristics. |
 | D-05 | Rules include `ratioK` (named field) rather than a nested formula object. | Simple to edit; both formulas share the same rules object. |
 | D-06 | IDs from `crypto.randomUUID()` instead of nanoid. | Zero runtime deps; available in browsers, workers and Node ≥ 19. |
@@ -84,13 +93,18 @@ Bandit ──beats──▶ Guardian ──beats──▶ Assassin ──beats�
 | D-11 | **Accent contrast:** `#8B5CF6` is 4.39:1 on bg and 3.94:1 on surface (below AA 4.5:1 for body text); white on it is 4.23:1. Proposal: keep `#8B5CF6` for borders, focus rings, icons and large text (≥ 3:1 OK); use `#A78BFA` for accent text (6.83 / 6.12:1) and `#7C3AED` for filled primary buttons with white text (5.70:1). | Spec requires WCAG AA. Needs designer sign-off. |
 | D-13 | IndexedDB via the **native API** (`src/persistence/indexedDbRepository.ts`), not `idb`/Dexie. Store layout version (`DB_VERSION`) is separate from document `schemaVersion`; documents are migrated on read and corrupted records are listed as `failed` instead of crashing the Workspace. | No registry access; the spec allows idb/Dexie but doesn't require them. Behind a `ProjectRepository` interface, so swapping to `idb` later touches one file. |
 | D-14 | Autosave status model: `saved` / `pending` / `saving` / `error`; UI shows "Saved", "Saving…" (pending+saving) and "Save failed" + Retry, always with text and icon. 600 ms debounce, latest value wins, writes never overlap, failed value kept for retry, `flush()` on project switch / page hide. Recent activity is a separate store capped at 50 entries. | Spec: debounced autosave with visible state; no silent data loss. |
-| D-15 | The native IndexedDB repository was exercised in real Chromium 158 (preinstalled Playwright browser) with a temporary out-of-repo harness: write → page reload → read back identical, activity cap/order, delete. The harness is not committed; a proper Vitest + fake-indexeddb test and the Playwright e2e path replace it once deps install. | Real runtime check now without committing ad-hoc tooling. |
+| D-15 | *(Superseded)* The temporary Chromium harness was replaced by `indexedDbRepository.test.ts` (fake-indexeddb) and the committed Playwright reload test. | |
+| D-16 | **Accent proposal applied** (D-11 had no objection): primary buttons `#7C3AED`, accent text `#A78BFA`, `#8B5CF6` for focus rings/borders/icons. Added `--placeholder #B5BAC6` because axe measured muted text on filled controls (`bg-input/30` → `#313541`) at 4.19:1; now 6.30:1 (5.01:1 on hover). Local edits to generated shadcn files: outline button gets `text-foreground`; Input/Textarea/Select placeholders use `text-placeholder`; Toaster drops `next-themes` (always dark). | WCAG AA, measured by axe in Chromium. |
+| D-17 | Hash router (`#/view/selectedId`) instead of a routing library. | Static hosting, no server; reload keeps view + selection; ~50 lines. |
+| D-18 | Skill priority: up/down buttons (keyboard, announced via live region) plus native drag-and-drop for mouse users. | Spec allows either; buttons are the accessible path. |
+| D-19 | Last opened project ID kept in `localStorage` (UI preference only; projects live in IndexedDB). | Lets a reload reopen the same project. |
+| D-20 | Kept the native IndexedDB repository (D-13) instead of switching to `idb` now that installs work. | It is tested (fake-indexeddb + real Chromium e2e); swapping is a one-file change if needed. |
+| D-21 | shadcn base = Radix (`-b radix`, preset `nova`). | Mature, accessible primitives (focus trap, roving focus) suit a keyboard-heavy workbench. |
 | D-12 | Muted text `#9297A5`: 6.36:1 on bg, 5.71:1 on surface — passes AA. | Measured with the WCAG relative-luminance formula. |
 
 ## TODO
-- [ ] Install deps (Vite, React types, Tailwind 4 + `@tailwindcss/vite`, shadcn/ui init, lucide-react, recharts, zustand, idb, vitest, fake-indexeddb, @playwright/test) and commit lockfile.
-- [ ] Re-run domain tests with real Vitest; delete nothing from tests.
-- [ ] Zustand store wrapping domain/operations + repository + autosaver; app shell, all M1 views, Playwright path (items 10–12).
-- [x] Recent-activity log storage (separate IndexedDB store, capped at 50). UI pending.
-- [ ] Add Vitest + fake-indexeddb test for `indexedDbRepository` (replaces D-15 harness).
-- [ ] Product-owner review: D-10 value rules, D-11 accent variants.
+- [ ] Product-owner review: D-10 value rules, D-16 colour tokens, sample numbers (Guardian vs Assassin likely too lopsided).
+- [ ] M2 kickoff after M1 sign-off (see M2 above). Write COMBAT_ENGINE.md with the engine.
+- [ ] PRODUCT_SPEC.md and DESIGN_SYSTEM.md when the relevant milestone closes (per agreement, not written in M1).
+- [ ] Code-split views; scan dialogs with axe; manual screen-reader pass.
+- [ ] v1 → v2 migration fixture when schema v2 ships (test `todo` placeholder exists).

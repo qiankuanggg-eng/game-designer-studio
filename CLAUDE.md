@@ -10,17 +10,20 @@ UI language: **English**. Status reports to the product owner: **Chinese**.
 - Never fabricate metrics, test results, user research, asset licenses or release status. If a command was not run, say so.
 - Every visible control must work. Unbuilt modules show as **Planned** (disabled + explanation), never as fake UI.
 
-## Stack (target)
-React + TypeScript (strict) + Vite · Tailwind CSS + shadcn/ui (use the combination the current shadcn docs recommend — do not mix Tailwind major-version config styles) + Lucide · Recharts · Zustand · IndexedDB (`idb`) · Vitest · Playwright for critical paths. Lockfile committed; exact versions.
-
-> **Status (2026-11-27):** the initial build environment had no package-registry access, so only the framework-free domain layer exists. See `docs/ROADMAP.md → Decisions D-01`.
+## Stack
+React 19 + TypeScript 7 (strict) + Vite 8 · Tailwind CSS 4 (`@tailwindcss/vite`) + shadcn/ui (`radix-nova` style, Radix base, initialised with the shadcn CLI per its Vite guide) + Lucide · Zustand 5 · IndexedDB (native API behind `ProjectRepository`) · Vitest 5 + fake-indexeddb · Playwright 1.63 + axe-core.
+Exact versions are pinned (`.npmrc` save-exact) and `package-lock.json` is committed. Recharts is not installed yet (no chart needs it in M1; add in M3).
 
 ## Commands
-| Command | Status |
+| Command | What it does |
 |---|---|
-| `npm run typecheck` | `tsc -p tsconfig.json` — works today (domain only). Tests need `vitest` installed to typecheck. |
-| `npm test` | `vitest run` — requires `npm i -D vitest` (not yet installed). |
-| `npm run dev` / `build` / `e2e` | Not yet configured (pending Vite / Playwright install). |
+| `npm install` | Install pinned deps |
+| `npm run dev` | Dev server (http://localhost:5173) |
+| `npm run typecheck` | `tsc -b` (app + node configs) |
+| `npm test` | Vitest unit/store tests |
+| `npm run build` | Typecheck + production build to `dist/` |
+| `npm run preview` | Serve `dist/` (http://localhost:4173) |
+| `npm run e2e` | Builds, serves on :4173, runs Playwright (Chromium). First time on a new machine: `npx playwright install chromium` |
 
 ## Architecture
 ```
@@ -35,10 +38,12 @@ src/domain/     Pure TS. No React, no storage, no DOM APIs except crypto.randomU
   stats.ts        Dashboard metrics, derived only
   sample.ts       Built-in Dark Wuxia demo project (fixed IDs)
 src/persistence/ ProjectRepository interface, memory + native IndexedDB implementations, debounced autosaver
-src/store/      (planned) Zustand store = thin wrapper over domain/operations + persistence
+src/store/      Zustand vanilla store (createAppStore(repo)) = thin wrapper over domain/operations + persistence; React binding in context.tsx
+src/app/        App root, AppShell (top bar, sidebar), hash router (#/view/id), save status, import/export
+src/features/   workspace · dashboard · characters · skills · settings (each view: empty / loading / error states)
+src/components/ ui/ = shadcn primitives (generated; small local edits noted in ROADMAP D-16) · common/ = fields, DataTable, dialogs, states
 src/engine/     (M2) Pure TS combat engine, runs in a Web Worker
-src/features/   (planned) workspace, dashboard, characters, skills, settings
-src/components/ (planned) shadcn/ui primitives + app shell
+e2e/            Playwright critical paths + axe WCAG scans
 ```
 
 ### Rules of the domain layer
@@ -52,3 +57,4 @@ src/components/ (planned) shadcn/ui primitives + app shell
 bg `#111318` · surface `#1B1E26` · accent `#8B5CF6` · text `#F1F2F5` · muted `#9297A5` · 8px spacing grid.
 WCAG AA contrast, visible focus rings, full keyboard operation, never convey state by color alone.
 Every live view needs: empty, loading, error, save-status states, and delete confirmation.
+Use theme tokens, not raw colours: `text-brand-text` for accent text, `text-placeholder` for muted text on filled controls, `bg-primary` for filled buttons, `border-brand`/`ring` for emphasis. Run `npm run e2e` — axe fails the build on WCAG A/AA violations in the scanned views.
