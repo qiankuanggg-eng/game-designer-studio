@@ -16,7 +16,7 @@ describe("memory repository (reference implementation of ProjectRepository)", ()
     const { projects, failed } = await repo.listProjects();
     expect(failed).toEqual([]);
     expect(projects.map((p) => p.name)).toEqual(["Dark Wuxia (Sample)", "A"]);
-    expect(projects[0]!.characterCount).toBe(4);
+    expect(projects[0]!.characterCount).toBe(7);
 
     const reloaded = await repo.getProject(b.id);
     expect(reloaded?.project).toEqual(b);

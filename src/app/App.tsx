@@ -7,6 +7,9 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { CharactersView } from "@/features/characters/CharactersView";
 import { AnalyticsView } from "@/features/analytics/AnalyticsView";
 import { CombatLabView } from "@/features/combat/CombatLabView";
+import { EconomyView } from "@/features/economy/EconomyView";
+import { EncountersView } from "@/features/encounters/EncountersView";
+import { EquipmentView } from "@/features/equipment/EquipmentView";
 import { VersionsView } from "@/features/versions/VersionsView";
 import { DashboardView } from "@/features/dashboard/DashboardView";
 import { SettingsView } from "@/features/settings/SettingsView";
@@ -21,7 +24,10 @@ const TITLES: Record<View, string> = {
   dashboard: "Dashboard",
   characters: "Characters",
   skills: "Skills",
+  equipment: "Equipment",
   combat: "Combat Lab",
+  encounters: "Encounters",
+  economy: "Economy",
   analytics: "Analytics",
   versions: "Versions",
   settings: "Project Settings",
@@ -112,19 +118,19 @@ function ProjectGate({ view }: { view: View }) {
       return <CharactersView />;
     case "skills":
       return <SkillsView />;
+    case "equipment":
+      return <EquipmentView />;
     case "combat":
       return <CombatLabView />;
+    case "encounters":
+      return <EncountersView />;
+    case "economy":
+      return <EconomyView />;
     case "analytics":
       return <AnalyticsView />;
     case "versions":
       return <VersionsView />;
     case "settings":
       return <SettingsView />;
-    default:
-      return (
-        <div className="p-6">
-          <EmptyState icon={FolderOpen} title={`${TITLES[view]} is planned`}>This module is not built yet.</EmptyState>
-        </div>
-      );
   }
 }

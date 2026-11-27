@@ -18,7 +18,7 @@ describe("IndexedDB repository", () => {
     const second = await createIndexedDbRepository(factory);
     const { projects, failed } = await second.listProjects();
     expect(failed).toEqual([]);
-    expect(projects.map((p) => [p.name, p.characterCount, p.skillCount])).toEqual([["Dark Wuxia (Sample)", 4, 4]]);
+    expect(projects.map((p) => [p.name, p.characterCount, p.skillCount])).toEqual([["Dark Wuxia (Sample)", 7, 4]]);
     expect((await second.getProject(edited.value.id))?.project).toEqual(edited.value);
   });
 

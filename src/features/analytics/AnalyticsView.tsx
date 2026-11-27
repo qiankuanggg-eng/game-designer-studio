@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { summarizeDuel } from "@/engine/analysis";
 import { runFileStem, runToCsv, runToJson } from "@/engine/export";
 import { evaluateBalance, winRateTarget, type Hint } from "@/engine/hints";
-import { runLabel, type DuelRun } from "@/engine/run";
+import { isDuelRun, runLabel, type DuelRun } from "@/engine/run";
 import { downloadText } from "@/lib/download";
 import { useAppStore, useProject } from "@/store/context";
 import { Replay } from "../combat/CombatLabView";
@@ -21,7 +21,8 @@ const NONE = "__none";
 
 export function AnalyticsView() {
   const project = useProject();
-  const runs = useAppStore((s) => s.runs);
+  const allRuns = useAppStore((s) => s.runs);
+  const runs = useMemo(() => allRuns.filter(isDuelRun), [allRuns]);
   const route = useRoute();
   const run = runs.find((r) => r.id === route.id) ?? runs[0];
   const [compareId, setCompareId] = useState(NONE);

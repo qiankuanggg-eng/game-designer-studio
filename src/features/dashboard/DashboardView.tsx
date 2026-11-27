@@ -1,9 +1,12 @@
-import { AlertTriangle, CheckCircle2, Sparkles, Unlink, UserX, Users, type LucideIcon } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Shield, Sparkles, Unlink, UserX, Users, Waves, type LucideIcon } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 import { routeHref } from "@/app/router";
 import { PageHeader } from "@/components/common/states";
 import { computeProjectStats } from "@/domain/stats";
 import { useProject } from "@/store/context";
+
+const ENTITY_VIEW = { character: "characters", skill: "skills", item: "equipment", encounter: "encounters", rules: "settings", balance: "settings" } as const;
+const ENTITY_LABEL = { character: "Character", skill: "Skill", item: "Item", encounter: "Encounter", rules: "Rules", balance: "Balance targets" } as const;
 
 export function DashboardView() {
   const project = useProject();
@@ -22,9 +25,11 @@ export function DashboardView() {
         }
       />
       <div className="flex flex-col gap-6 p-6">
-        <section aria-label="Project metrics" className="grid grid-cols-2 gap-3 xl:grid-cols-5">
+        <section aria-label="Project metrics" className="grid grid-cols-2 gap-3 lg:grid-cols-4 2xl:grid-cols-7">
           <Stat icon={Users} label="Characters" value={stats.characterCount} href={routeHref({ view: "characters" })} />
           <Stat icon={Sparkles} label="Skills" value={stats.skillCount} href={routeHref({ view: "skills" })} />
+          <Stat icon={Shield} label="Items" value={stats.itemCount} href={routeHref({ view: "equipment" })} />
+          <Stat icon={Waves} label="Encounters" value={stats.encounterCount} href={routeHref({ view: "encounters" })} />
           <Stat icon={Unlink} label="Unused skills" value={stats.unusedSkills.length} tone={stats.unusedSkills.length ? "warn" : "ok"} />
           <Stat icon={UserX} label="Characters without skills" value={stats.charactersWithoutSkills} tone={stats.charactersWithoutSkills ? "warn" : "ok"} />
           <Stat icon={AlertTriangle} label="Validation issues" value={stats.issueCount} tone={stats.issueCount ? "error" : "ok"} />
@@ -49,9 +54,9 @@ export function DashboardView() {
                       ) : (
                         <a
                           className="font-medium underline-offset-2 hover:underline"
-                          href={routeHref({ view: i.entity === "character" ? "characters" : "skills", ...(i.entityId ? { id: i.entityId } : {}) })}
+                          href={routeHref({ view: ENTITY_VIEW[i.entity], ...(i.entityId ? { id: i.entityId } : {}) })}
                         >
-                          {i.entity === "character" ? "Character" : "Skill"} “{i.entityName || "Unnamed"}”
+                          {ENTITY_LABEL[i.entity]} “{i.entityName || "Unnamed"}”
                         </a>
                       )}
                       <span className="text-muted-foreground"> — {i.message}</span>

@@ -11,14 +11,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { summarizeDuel } from "@/engine/analysis";
 import { BATTLE_COUNTS, runDuel } from "@/engine/duel";
 import { normalizeSeed, randomMasterSeed } from "@/engine/prng";
-import { runLabel, type DuelRun } from "@/engine/run";
+import { isDuelRun, runLabel, type DuelRun } from "@/engine/run";
 import { cn } from "@/lib/utils";
 import { useAppStore, useProject } from "@/store/context";
 import { EventLog, Histogram, IncompleteBanner, MetricsHelp, OutcomeBar, RateTable, StatGrid } from "../sim/results";
 
 export function CombatLabView() {
   const project = useProject();
-  const runs = useAppStore((s) => s.runs);
+  const allRuns = useAppStore((s) => s.runs);
+  const runs = useMemo(() => allRuns.filter(isDuelRun), [allRuns]);
   const activeJob = useAppStore((s) => s.activeJob);
   const { startDuel, cancelJob, deleteRun } = useAppStore((s) => s);
   const route = useRoute();

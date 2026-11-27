@@ -6,7 +6,10 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { NumberField, TextAreaField, TextField } from "@/components/common/fields";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import type { Character } from "@/domain/types";
+import { findCharacterEncounterRefs } from "@/domain/operations";
+import { STAT_KEYS, type Character } from "@/domain/types";
+import { effectiveStats } from "@/engine/resolve";
+import { modsSummary, STAT_LABEL } from "@/features/equipment/EquipmentView";
 import { issuesByField, validateCharacter } from "@/domain/validation";
 import { cn } from "@/lib/utils";
 import { useAppStore, useProject } from "@/store/context";
@@ -70,6 +73,8 @@ export function CharacterInspector({ character: c }: { character: Character }) {
 
         <SkillPriority character={c} errors={errs} />
 
+        <EquipmentSection character={c} />
+
         <TextAreaField label="Notes" value={c.notes} onCommit={(notes) => set({ notes })} rows={4} />
       </div>
 
@@ -77,7 +82,7 @@ export function CharacterInspector({ character: c }: { character: Character }) {
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title={`Delete "${c.name || "Unnamed character"}"?`}
-        description="The character is removed from this project. Its skills are kept. This cannot be undone."
+        description={<DeleteCharacterDescription character={c} />}
         confirmLabel="Delete character"
         onConfirm={() => {
           const r = deleteCharacter(c.id);
@@ -205,6 +210,102 @@ function SkillPriority({ character: c, errors }: { character: Character; errors:
         </Select>
       ) : (
         <p className="text-xs text-muted-foreground">All skills in this project are assigned.</p>
+      )}
+    </section>
+  );
+}
+
+function DeleteCharacterDescription({ character: c }: { character: Character }) {
+  const project = useProject();
+  const refs = findCharacterEncounterRefs(project, c.id);
+  return (
+    <div className="space-y-2">
+      <p>The character is removed from this project. Its skills and items are kept.</p>
+      {refs.length > 0 && (
+        <>
+          <p>It is used in these encounters:</p>
+          <ul className="list-disc pl-5 text-foreground">
+            {refs.map((r) => (
+              <li key={r.encounterId}>
+                {r.name}: {[r.asHero && "hero (the encounter will need a new hero)", r.waves && `enemy in ${r.waves} wave${r.waves === 1 ? "" : "s"} (removed from them)`].filter(Boolean).join("; ")}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p>This cannot be undone.</p>
+    </div>
+  );
+}
+
+function EquipmentSection({ character: c }: { character: Character }) {
+  const project = useProject();
+  const { equipItem, unequipItem } = useAppStore((s) => s);
+  const items = new Map(project.items.map((i) => [i.id, i]));
+  const available = project.items.filter((i) => !c.equipmentIds.includes(i.id));
+  const eff = effectiveStats(c, project);
+  const changed = STAT_KEYS.filter((k) => eff[k] !== c[k]);
+  const fmt = (k: (typeof STAT_KEYS)[number], v: number) => (k === "critChance" ? `${Math.round(v * 1000) / 10}%` : String(Math.round(v * 1000) / 1000));
+
+  return (
+    <section aria-labelledby="equip-heading" className="flex flex-col gap-2">
+      <h3 id="equip-heading" className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+        Equipment
+      </h3>
+      {c.equipmentIds.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nothing equipped.</p>
+      ) : (
+        <ul className="flex flex-col gap-1">
+          {c.equipmentIds.map((id) => {
+            const it = items.get(id);
+            return (
+              <li key={id} data-testid="equipped-item" className="flex items-center gap-2 rounded-md border border-border bg-background px-2 py-1 text-sm">
+                <span className="min-w-0 flex-1">
+                  <a href={routeHref({ view: "equipment", id })} className="font-medium underline-offset-2 hover:underline">
+                    {it?.name ?? "Missing item"}
+                  </a>
+                  {it && <span className="block text-xs text-muted-foreground">{modsSummary(it.mods)}</span>}
+                </span>
+                <Button variant="ghost" size="icon-xs" aria-label={`Unequip ${it?.name ?? "item"}`} onClick={() => unequipItem(c.id, id)}>
+                  <X aria-hidden />
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {project.items.length === 0 ? (
+        <p className="text-xs text-muted-foreground">
+          No items in this project. <a className="text-brand-text underline" href={routeHref({ view: "equipment" })}>Create one in Equipment</a>.
+        </p>
+      ) : available.length > 0 ? (
+        <Select value="" onValueChange={(id) => { const r = equipItem(c.id, id); if (!r.ok) toast.error(r.errors.join(" ")); }}>
+          <SelectTrigger aria-label="Equip an item" className="w-full">
+            <span className="flex items-center gap-1.5 text-placeholder">
+              <Plus className="size-4" aria-hidden />
+              <SelectValue placeholder="Equip item…" />
+            </span>
+          </SelectTrigger>
+          <SelectContent>
+            {available.map((i) => (
+              <SelectItem key={i.id} value={i.id}>
+                {i.name} · {modsSummary(i.mods)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : null}
+      {changed.length > 0 && (
+        <div className="rounded-md border border-border bg-background p-2 text-xs" aria-label="Effective stats with equipment">
+          <p className="mb-1 font-medium">Effective stats used in simulations</p>
+          <ul className="grid grid-cols-2 gap-x-3 gap-y-0.5 tabular-nums">
+            {changed.map((k) => (
+              <li key={k}>
+                {STAT_LABEL[k]}: {fmt(k, c[k])} → <strong>{fmt(k, eff[k])}</strong>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </section>
   );

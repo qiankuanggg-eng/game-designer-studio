@@ -38,7 +38,7 @@ test("open sample → new character → bind skill → reload → data persists"
 
   // Dashboard reflects real data.
   await page.getByRole("link", { name: "Dashboard", exact: true }).click();
-  await expect(page.getByRole("link", { name: /Characters\s*5/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Characters\s*8/ })).toBeVisible(); // 7 sample characters + the new one
 });
 
 test("referenced skill delete lists characters and removes references", async ({ page }) => {
@@ -205,6 +205,55 @@ test("M3: hints use only designer targets; versions diff and A/B on a shared see
 
   // Accessibility with real data: tables, charts, hints, diff and comparison.
   for (const view of ["/#/versions", "/#/analytics", "/#/combat"]) {
+    await page.goto(view);
+    await page.waitForTimeout(400);
+    const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    expect(r.violations.map((v) => `${view} ${v.id}: ${v.nodes[0]?.target.join(" ")} ${v.nodes[0]?.any[0]?.message ?? ""}`)).toEqual([]);
+  }
+});
+
+test("M4: equip gear, run an encounter, read the difficulty curve and economy; deleting equipped gear asks first", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open sample project" }).first().click();
+  await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
+
+  // Baseline encounter run (no gear) with a fixed seed.
+  await page.goto("/#/encounters");
+  await page.getByLabel("Master seed").fill("20261127");
+  await page.getByRole("button", { name: /Run 1,000 encounters/ }).click();
+  const results = page.getByLabel("Encounter results");
+  await expect(results).toBeVisible({ timeout: 30_000 });
+  await expect(results.getByRole("row", { name: /The Bodyguard/ })).toContainText("0.0%");
+
+  // Equip Iron Vambraces on the hero → effective stats shown → encounter improves.
+  await page.goto("/#/characters/sample-char-swordsman");
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await inspector.getByRole("combobox", { name: "Equip an item" }).click();
+  await page.getByRole("option", { name: /Iron Vambraces/ }).click();
+  await expect(inspector.getByLabel("Effective stats with equipment")).toContainText("35 → 50");
+  await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved");
+  await page.goto("/#/encounters");
+  await page.getByLabel("Master seed").fill("20261127");
+  await page.getByRole("button", { name: /Run 1,000 encounters/ }).click();
+  await expect(page.getByRole("button", { name: /seed 20261127/ })).toHaveCount(2, { timeout: 30_000 });
+  // With +15 defense the boss becomes beatable: full-clear rate goes from 0% to well above 10%.
+  const fullClear = page.getByLabel("Encounter results").locator("dl > div").first();
+  await expect(fullClear).toContainText("Full clear");
+  const clearPct = Number(/Full clear([\d.]+)%/.exec((await fullClear.textContent()) ?? "")?.[1]);
+  expect(clearPct).toBeGreaterThan(10);
+
+  // Economy is computed from the saved run.
+  await page.goto("/#/economy");
+  await expect(page.getByRole("heading", { name: "Sources — wave rewards" })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Iron Vambraces/ })).toContainText("120g");
+
+  // Deleting an equipped item lists who has it.
+  await page.goto("/#/equipment/sample-item-iron-vambraces");
+  await page.getByRole("button", { name: "Delete Iron Vambraces" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("equipped by Swordsman");
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  for (const view of ["/#/encounters", "/#/economy", "/#/equipment/sample-item-iron-vambraces", "/#/characters/sample-char-swordsman", "/#/dashboard"]) {
     await page.goto(view);
     await page.waitForTimeout(400);
     const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();

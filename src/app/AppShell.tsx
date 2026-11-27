@@ -43,17 +43,13 @@ const LIVE: NavItem[] = [
   { view: "dashboard", label: "Dashboard", icon: LayoutDashboard, needsProject: true },
   { view: "characters", label: "Characters", icon: Users, needsProject: true },
   { view: "skills", label: "Skills", icon: Sparkles, needsProject: true },
+  { view: "equipment", label: "Equipment", icon: Shield, needsProject: true },
   { view: "combat", label: "Combat Lab", icon: Swords, needsProject: true },
+  { view: "encounters", label: "Encounters", icon: Waves, needsProject: true },
+  { view: "economy", label: "Economy", icon: Coins, needsProject: true },
   { view: "analytics", label: "Analytics", icon: BarChart3, needsProject: true },
   { view: "versions", label: "Versions", icon: GitBranch, needsProject: true },
   { view: "settings", label: "Project Settings", icon: Settings2, needsProject: true },
-];
-
-/** Not built yet. Listed (disabled, with milestone) so the roadmap is visible — no fake functionality. */
-const PLANNED: { label: string; icon: LucideIcon; milestone: string; what: string }[] = [
-  { label: "Encounters", icon: Waves, milestone: "M4", what: "Multi-enemy waves and difficulty curves" },
-  { label: "Equipment", icon: Shield, milestone: "M4", what: "Stat stacking from gear" },
-  { label: "Economy", icon: Coins, milestone: "M4", what: "Resource sources and sinks" },
 ];
 
 export function AppShell({ view, children }: { view: View; children: ReactNode }) {
@@ -175,29 +171,6 @@ function Sidebar({ view }: { view: View }) {
       </ul>
       {!hasProject && <p className="px-2.5 text-xs text-muted-foreground">Open or create a project in the Workspace to edit it.</p>}
 
-      <div>
-        <h2 id="planned-heading" className="px-2.5 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-          Planned
-        </h2>
-        <p className="px-2.5 pb-2 text-xs text-muted-foreground">Not built yet — shown so the roadmap is visible.</p>
-        <ul aria-labelledby="planned-heading" className="flex flex-col gap-0.5">
-          {PLANNED.map((p) => {
-            const Icon = p.icon;
-            return (
-              <li key={p.label} aria-disabled="true" className="flex items-start gap-2.5 rounded-md px-2.5 py-1.5 text-sm text-muted-foreground" title={p.what}>
-                <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
-                <span className="min-w-0 flex-1">
-                  <span className="block">{p.label}</span>
-                  <span className="block text-xs">{p.what}</span>
-                </span>
-                <Badge variant="outline" className="shrink-0 text-[10px] text-muted-foreground">
-                  {p.milestone}
-                </Badge>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
     </nav>
   );
 }
