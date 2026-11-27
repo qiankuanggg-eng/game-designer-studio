@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
  * the current view and selection without a server.
  */
 
-export const LIVE_VIEWS = ["workspace", "dashboard", "characters", "skills", "settings"] as const;
+export const LIVE_VIEWS = ["workspace", "dashboard", "characters", "skills", "combat", "analytics", "versions", "settings"] as const;
 export type View = (typeof LIVE_VIEWS)[number];
 
 export interface Route {

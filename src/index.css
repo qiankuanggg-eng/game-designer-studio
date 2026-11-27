@@ -21,6 +21,7 @@
     --color-chart-3: var(--chart-3);
     --color-chart-2: var(--chart-2);
     --color-chart-1: var(--chart-1);
+    --color-chart-grid: var(--chart-grid);
     --color-ring: var(--ring);
     --color-input: var(--input);
     --color-border: var(--border);
@@ -90,11 +91,13 @@
     --brand-text: #A78BFA;
     --success: #4ADE80;
     --warning: #FBBF24;
-    --chart-1: #8B5CF6;
-    --chart-2: #4ADE80;
-    --chart-3: #FBBF24;
-    --chart-4: #F87171;
-    --chart-5: #38BDF8;
+    /* Chart series — validated with the dataviz palette validator on #1B1E26 (all checks pass). */
+    --chart-1: #8B5CF6; /* side A / single series */
+    --chart-2: #E76624; /* side B */
+    --chart-3: #00A888; /* draws */
+    --chart-4: #338CED;
+    --chart-5: #E24D8B;
+    --chart-grid: #2E3240;
     --radius: 0.5rem;
     --sidebar: #161820;
     --sidebar-foreground: #F1F2F5;

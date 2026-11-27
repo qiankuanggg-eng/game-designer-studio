@@ -71,7 +71,7 @@ test("keyboard: skip link, nav and row selection work without a mouse", async ({
   await expect(page.getByRole("complementary", { name: "Inspector" }).getByLabel("Name", { exact: true })).toHaveValue("Bandit");
 });
 
-for (const path of ["/#/workspace", "/#/dashboard", "/#/characters/sample-char-assassin", "/#/skills/sample-skill-heartpiercer", "/#/settings"]) {
+for (const path of ["/#/workspace", "/#/dashboard", "/#/characters/sample-char-assassin", "/#/skills/sample-skill-heartpiercer", "/#/combat", "/#/settings"]) {
   test(`axe: no WCAG A/AA violations on ${path}`, async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Open sample project" }).first().click();
@@ -107,4 +107,50 @@ test("export then import: conflict asks first; Cancel changes nothing; copy keep
   await page.getByTestId("import-input").first().setInputFiles({ name: "bad.json", mimeType: "application/json", buffer: Buffer.from('{"schemaVersion":99}') });
   await expect(page.getByRole("heading", { name: "Can't import this file" })).toBeVisible();
   await expect(page.getByText(/schema version 99/)).toBeVisible();
+});
+
+test("Combat Lab: seeded run is reproducible, replayable, and cancel marks results incomplete", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open sample project" }).first().click();
+  await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Run simulation" }).click();
+  await expect(page.getByRole("heading", { name: "Combat Lab", exact: true })).toBeVisible();
+
+  // Same seed twice → identical win counts.
+  const counts: string[] = [];
+  for (let i = 0; i < 2; i++) {
+    await page.getByLabel("Master seed").fill("777");
+    await page.getByRole("button", { name: /Run 1,000 battles/ }).click();
+    await expect(page.getByText(/^n = 1,000 · seed 777/)).toBeVisible();
+    counts.push((await page.getByRole("row", { name: /Swordsman win rate/ }).textContent()) ?? "");
+  }
+  expect(counts[0]).toBe(counts[1]);
+  await expect(page.getByRole("complementary", { name: "Run history" }).getByRole("listitem")).toHaveCount(2);
+
+  // Replay shows an event log.
+  await page.getByRole("button", { name: "Replay", exact: true }).click();
+  await expect(page.getByRole("table", { name: "Battle event log" })).toBeVisible();
+
+  // Same character on both sides is refused with a readable error.
+  await page.getByLabel("Side A").click();
+  await page.getByRole("option", { name: "Guardian", exact: true }).click();
+  await page.getByLabel("Side B").click();
+  await page.getByRole("option", { name: "Guardian", exact: true }).click();
+  await page.getByRole("button", { name: /Run 1,000 battles/ }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Pick two different characters" })).toBeVisible();
+
+  // Guardian vs its duplicate: flat defense makes basic hits deal 1, so battles are long and cancel lands mid-run.
+  await page.getByRole("link", { name: "Characters", exact: true }).click();
+  await page.getByRole("button", { name: "Select Guardian" }).click();
+  await page.getByRole("button", { name: "Duplicate Guardian" }).click();
+  await page.getByRole("link", { name: "Combat Lab", exact: true }).click();
+  await page.getByLabel("Side A").click();
+  await page.getByRole("option", { name: "Guardian", exact: true }).click();
+  await page.getByLabel("Side B").click();
+  await page.getByRole("option", { name: "Guardian (copy)" }).click();
+  await page.getByRole("radio", { name: "10,000" }).click();
+  await page.getByRole("button", { name: /Run 10,000 battles/ }).click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByText(/Incomplete run — cancelled/)).toBeVisible();
+  await expect(page.getByText("incomplete", { exact: false }).first()).toBeVisible();
 });

@@ -6,6 +6,11 @@ import { fail, ok, type Result } from "@/domain/result";
 import { createSampleProject, SAMPLE_PROJECT_ID } from "@/domain/sample";
 import type { Character, CombatRules, Id, Project, Skill } from "@/domain/types";
 import { createAutosaver, type Autosaver, type SaveState } from "@/persistence/autosave";
+import { startJob as defaultStartJob, type RunningJob } from "@/engine/client";
+import type { SimJob } from "@/engine/jobs";
+import { checkRules, resolveCombatant } from "@/engine/resolve";
+import type { DuelRun, SimulationRun } from "@/engine/run";
+import { ENGINE_VERSION } from "@/engine/types";
 import { summarize, type ActivityEntry, type ActivityKind, type ProjectRepository, type ProjectSummary } from "@/persistence/types";
 
 /**
@@ -35,6 +40,20 @@ export interface AppState {
   /** True while a project is being opened. */
   opening: boolean;
   save: SaveState;
+  /** Saved simulation runs of the open project, newest first. */
+  runs: SimulationRun[];
+  /** The simulation currently running, if any (one at a time). */
+  activeJob: { label: string; completed: number; requested: number; cancelling: boolean } | null;
+}
+
+export interface DuelRequest {
+  aId: Id;
+  bId: Id;
+  battles: number;
+  masterSeed: number;
+  skillsReadyAtStart: boolean;
+  /** Use an immutable version instead of the live project (M3). */
+  source?: { snapshotId: Id; label: string; project: Project };
 }
 
 export interface AppActions {
@@ -68,6 +87,11 @@ export interface AppActions {
 
   flushSave(): Promise<void>;
   retrySave(): Promise<void>;
+
+  /** Validates and starts a 1v1 batch. Resolves with the stored run (complete or flagged incomplete). */
+  startDuel(req: DuelRequest): Result<Promise<DuelRun>>;
+  cancelJob(): void;
+  deleteRun(id: Id): Promise<void>;
 }
 
 export type AppStore = StoreApi<AppState & AppActions>;
@@ -76,6 +100,8 @@ export interface AppStoreOptions {
   autosaveDelayMs?: number;
   /** Remembers the last opened project across reloads. */
   lastProject?: { get(): string | null; set(id: string | null): void };
+  /** Injected for tests; defaults to the Web Worker client. */
+  startJob?: (job: SimJob, onProgress: (completed: number, requested: number) => void) => RunningJob;
 }
 
 const noopLast = { get: () => null, set: () => {} };
@@ -83,6 +109,8 @@ const noopLast = { get: () => null, set: () => {} };
 export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = {}): AppStore {
   const last = opts.lastProject ?? noopLast;
   let saver: Autosaver<Project>;
+  const startJob = opts.startJob ?? defaultStartJob;
+  let running: RunningJob | null = null;
 
   const store = createStore<AppState & AppActions>()((set, get) => {
     const upsertSummary = (p: Project) =>
@@ -147,6 +175,8 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
       current: null,
       opening: false,
       save: { status: "saved" },
+      runs: [],
+      activeJob: null,
 
       init() {
         // Idempotent while in flight (React StrictMode mounts effects twice in dev).
@@ -170,7 +200,8 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
         try {
           const doc = await repo.getProject(id);
           if (!doc) return fail("This project no longer exists.");
-          set({ current: doc.project, save: { status: "saved" } });
+          const runs = await repo.listRuns(id);
+          set({ current: doc.project, save: { status: "saved" }, runs });
           last.set(id);
           await log("projectOpened", doc.project);
           return ok(doc.project);
@@ -183,7 +214,7 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
 
       async closeProject() {
         await saver.flush();
-        set({ current: null });
+        set({ current: null, runs: [] });
         last.set(null);
       },
 
@@ -226,7 +257,7 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
         const summary = get().projects.find((p) => p.id === id);
         if (get().current?.id === id) {
           await saver.cancel();
-          set({ current: null, save: { status: "saved" } });
+          set({ current: null, save: { status: "saved" }, runs: [] });
           last.set(null);
         }
         await repo.deleteProject(id);
@@ -296,6 +327,65 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
 
       flushSave: () => saver.flush(),
       retrySave: () => saver.retry(),
+
+      startDuel(req) {
+        const live = get().current;
+        if (!live) return fail("No project is open.");
+        if (get().activeJob) return fail("A simulation is already running.");
+        if (req.aId === req.bId) return fail("Pick two different characters.");
+        if (!Number.isInteger(req.battles) || req.battles < 1) return fail("Battle count must be a positive whole number.");
+        const project = req.source?.project ?? live;
+        const rulesOk = checkRules(project);
+        const a = resolveCombatant(project, req.aId);
+        const b = resolveCombatant(project, req.bId);
+        const errors = [...(rulesOk.ok ? [] : rulesOk.errors), ...(a.ok ? [] : a.errors), ...(b.ok ? [] : b.errors)];
+        if (errors.length || !a.ok || !b.ok) return fail(...errors);
+
+        const inputs = { a: a.value, b: b.value, rules: { ...project.rules }, skillsReadyAtStart: req.skillsReadyAtStart };
+        const label = `${a.value.name} vs ${b.value.name}`;
+        set({ activeJob: { label, completed: 0, requested: req.battles, cancelling: false } });
+        running = startJob({ kind: "duel", inputs, masterSeed: req.masterSeed, battles: req.battles }, (completed, requested) =>
+          set((s) => (s.activeJob ? { activeJob: { ...s.activeJob, completed, requested } } : {})),
+        );
+        const projectId = live.id;
+        return ok(
+          running.result
+            .then(async (res) => {
+              const run: DuelRun = {
+                id: crypto.randomUUID(),
+                projectId,
+                kind: "duel",
+                createdAt: nowIso(),
+                engineVersion: ENGINE_VERSION,
+                config: { aId: req.aId, bId: req.bId, aName: a.value.name, bName: b.value.name, battles: req.battles, masterSeed: req.masterSeed, skillsReadyAtStart: req.skillsReadyAtStart },
+                source: req.source ? { type: "snapshot", snapshotId: req.source.snapshotId, label: req.source.label } : { type: "current" },
+                inputs,
+                requested: res.requested,
+                completed: res.completed,
+                isComplete: res.isComplete,
+                battles: res.battles,
+              };
+              await repo.putRun(run);
+              if (get().current?.id === projectId) set((s) => ({ runs: [run, ...s.runs] }));
+              return run;
+            })
+            .finally(() => {
+              running = null;
+              set({ activeJob: null });
+            }),
+        );
+      },
+
+      cancelJob() {
+        if (!running) return;
+        running.cancel();
+        set((s) => (s.activeJob ? { activeJob: { ...s.activeJob, cancelling: true } } : {}));
+      },
+
+      async deleteRun(id) {
+        await repo.deleteRun(id);
+        set((s) => ({ runs: s.runs.filter((r) => r.id !== id) }));
+      },
     };
   });
 

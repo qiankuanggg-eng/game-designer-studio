@@ -21,6 +21,7 @@ const ACTIVITY_LABEL: Record<ActivityKind, string> = {
   projectImported: "Imported",
   projectExported: "Exported",
   sampleReset: "Reset sample",
+  snapshotCreated: "Saved version",
 };
 
 type DialogState =

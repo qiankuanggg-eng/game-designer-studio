@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { CharactersView } from "@/features/characters/CharactersView";
+import { CombatLabView } from "@/features/combat/CombatLabView";
 import { DashboardView } from "@/features/dashboard/DashboardView";
 import { SettingsView } from "@/features/settings/SettingsView";
 import { SkillsView } from "@/features/skills/SkillsView";
@@ -18,6 +19,9 @@ const TITLES: Record<View, string> = {
   dashboard: "Dashboard",
   characters: "Characters",
   skills: "Skills",
+  combat: "Combat Lab",
+  analytics: "Analytics",
+  versions: "Versions",
   settings: "Project Settings",
 };
 
@@ -106,7 +110,15 @@ function ProjectGate({ view }: { view: View }) {
       return <CharactersView />;
     case "skills":
       return <SkillsView />;
+    case "combat":
+      return <CombatLabView />;
     case "settings":
       return <SettingsView />;
+    default:
+      return (
+        <div className="p-6">
+          <EmptyState icon={FolderOpen} title={`${TITLES[view]} is planned`}>This module is not built yet.</EmptyState>
+        </div>
+      );
   }
 }

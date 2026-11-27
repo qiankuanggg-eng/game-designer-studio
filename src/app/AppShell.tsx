@@ -43,12 +43,12 @@ const LIVE: NavItem[] = [
   { view: "dashboard", label: "Dashboard", icon: LayoutDashboard, needsProject: true },
   { view: "characters", label: "Characters", icon: Users, needsProject: true },
   { view: "skills", label: "Skills", icon: Sparkles, needsProject: true },
+  { view: "combat", label: "Combat Lab", icon: Swords, needsProject: true },
   { view: "settings", label: "Project Settings", icon: Settings2, needsProject: true },
 ];
 
 /** Not built yet. Listed (disabled, with milestone) so the roadmap is visible — no fake functionality. */
 const PLANNED: { label: string; icon: LucideIcon; milestone: string; what: string }[] = [
-  { label: "Combat Lab", icon: Swords, milestone: "M2", what: "Seeded 1v1 battle simulation" },
   { label: "Analytics", icon: BarChart3, milestone: "M3", what: "Win rates with confidence intervals" },
   { label: "Versions", icon: GitBranch, milestone: "M3", what: "Snapshots and A/B comparison" },
   { label: "Encounters", icon: Waves, milestone: "M4", what: "Multi-enemy waves and difficulty curves" },
@@ -126,13 +126,10 @@ function TopBar() {
         <div className="mx-1 h-6 w-px bg-border" aria-hidden />
         <ImportButton />
         <ExportButton />
-        <Button size="sm" variant="outline" disabled aria-describedby="run-planned-note">
+        <Button size="sm" disabled={!current} title={current ? "Open the Combat Lab" : "Open a project first"} onClick={() => navigate({ view: "combat" })}>
           <Play aria-hidden />
           Run simulation
         </Button>
-        <span id="run-planned-note" className="text-xs text-muted-foreground">
-          Planned · M2
-        </span>
       </div>
     </header>
   );

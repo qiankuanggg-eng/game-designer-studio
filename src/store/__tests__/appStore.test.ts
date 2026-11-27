@@ -156,3 +156,46 @@ describe("app store — import / export", () => {
     if (c.kind === "invalid") expect(c.errors.length > 0).toBe(true);
   });
 });
+
+describe("app store — simulations", () => {
+  it("validates requests before running", async () => {
+    const { s } = await setup();
+    await s().openSample();
+    expect(s().startDuel({ aId: "sample-char-bandit", bId: "sample-char-bandit", battles: 100, masterSeed: 1, skillsReadyAtStart: true }).ok).toBe(false);
+    unwrap(s().updateCharacter("sample-char-bandit", { hp: 0 }));
+    const r = s().startDuel({ aId: "sample-char-bandit", bId: "sample-char-guardian", battles: 100, masterSeed: 1, skillsReadyAtStart: true });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors.join(" ")).toMatch(/hp/);
+  });
+
+  it("runs, stores and reloads a complete run with frozen inputs", async () => {
+    const repo = createMemoryRepository();
+    const { s } = await setup(repo);
+    await s().openSample();
+    const started = s().startDuel({ aId: "sample-char-swordsman", bId: "sample-char-bandit", battles: 300, masterSeed: 9, skillsReadyAtStart: true });
+    if (!started.ok) throw new Error(started.errors.join());
+    expect(s().activeJob?.requested).toBe(300);
+    const run = await started.value;
+    expect(run.isComplete).toBe(true);
+    expect(run.battles.outcome).toHaveLength(300);
+    expect(s().activeJob).toBe(null);
+    expect(s().runs[0]!.id).toBe(run.id);
+
+    // Editing the project afterwards does not change the stored inputs.
+    unwrap(s().updateCharacter("sample-char-swordsman", { attack: 1 }));
+    expect((await repo.listRuns(SAMPLE_PROJECT_ID))[0]!.inputs.a.attack).toBe(66);
+  });
+
+  it("cancel stores a partial run flagged incomplete", async () => {
+    const { s } = await setup();
+    await s().openSample();
+    const started = s().startDuel({ aId: "sample-char-assassin", bId: "sample-char-guardian", battles: 10000, masterSeed: 1, skillsReadyAtStart: true });
+    if (!started.ok) throw new Error();
+    await new Promise((r) => setTimeout(r, 5));
+    s().cancelJob();
+    const run = await started.value;
+    expect(run.isComplete).toBe(false);
+    expect(run.completed < 10000).toBe(true);
+    expect(run.battles.outcome).toHaveLength(run.completed);
+  });
+});
