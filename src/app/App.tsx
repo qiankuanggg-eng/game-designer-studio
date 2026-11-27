@@ -1,23 +1,25 @@
 import { FolderOpen } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { EmptyState, ErrorState, LoadingState, ViewErrorBoundary } from "@/components/common/states";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { CharactersView } from "@/features/characters/CharactersView";
-import { AnalyticsView } from "@/features/analytics/AnalyticsView";
-import { CombatLabView } from "@/features/combat/CombatLabView";
-import { EconomyView } from "@/features/economy/EconomyView";
-import { EncountersView } from "@/features/encounters/EncountersView";
-import { EquipmentView } from "@/features/equipment/EquipmentView";
-import { VersionsView } from "@/features/versions/VersionsView";
-import { DashboardView } from "@/features/dashboard/DashboardView";
-import { SettingsView } from "@/features/settings/SettingsView";
-import { SkillsView } from "@/features/skills/SkillsView";
-import { WorkspaceView } from "@/features/workspace/WorkspaceView";
 import { useAppStore } from "@/store/context";
 import { AppShell } from "./AppShell";
 import { navigate, useRoute, type View } from "./router";
+
+// Views are code-split: each loads on first visit, keeping the initial bundle small.
+const AnalyticsView = lazy(() => import("@/features/analytics/AnalyticsView").then((m) => ({ default: m.AnalyticsView })));
+const CharactersView = lazy(() => import("@/features/characters/CharactersView").then((m) => ({ default: m.CharactersView })));
+const CombatLabView = lazy(() => import("@/features/combat/CombatLabView").then((m) => ({ default: m.CombatLabView })));
+const DashboardView = lazy(() => import("@/features/dashboard/DashboardView").then((m) => ({ default: m.DashboardView })));
+const EconomyView = lazy(() => import("@/features/economy/EconomyView").then((m) => ({ default: m.EconomyView })));
+const EncountersView = lazy(() => import("@/features/encounters/EncountersView").then((m) => ({ default: m.EncountersView })));
+const EquipmentView = lazy(() => import("@/features/equipment/EquipmentView").then((m) => ({ default: m.EquipmentView })));
+const SettingsView = lazy(() => import("@/features/settings/SettingsView").then((m) => ({ default: m.SettingsView })));
+const SkillsView = lazy(() => import("@/features/skills/SkillsView").then((m) => ({ default: m.SkillsView })));
+const VersionsView = lazy(() => import("@/features/versions/VersionsView").then((m) => ({ default: m.VersionsView })));
+const WorkspaceView = lazy(() => import("@/features/workspace/WorkspaceView").then((m) => ({ default: m.WorkspaceView })));
 
 const TITLES: Record<View, string> = {
   workspace: "Workspace",
@@ -90,7 +92,9 @@ export function App() {
     <TooltipProvider>
       <AppShell view={route.view}>
         <ViewErrorBoundary resetKey={route.view}>
-          <ProjectGate view={route.view} />
+          <Suspense fallback={<LoadingState label={`Loading ${TITLES[route.view]}…`} />}>
+            <ProjectGate view={route.view} />
+          </Suspense>
         </ViewErrorBoundary>
       </AppShell>
       <Toaster position="bottom-right" />
