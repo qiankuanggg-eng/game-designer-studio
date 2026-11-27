@@ -11,8 +11,8 @@ UI language: **English**. Status reports to the product owner: **Chinese**.
 - Every visible control must work. Unbuilt modules show as **Planned** (disabled + explanation), never as fake UI.
 
 ## Stack
-React 19 + TypeScript 7 (strict) + Vite 8 · Tailwind CSS 4 (`@tailwindcss/vite`) + shadcn/ui (`radix-nova` style, Radix base, initialised with the shadcn CLI per its Vite guide) + Lucide · Zustand 5 · IndexedDB (native API behind `ProjectRepository`) · Vitest 5 + fake-indexeddb · Playwright 1.63 + axe-core.
-Exact versions are pinned (`.npmrc` save-exact) and `package-lock.json` is committed. Recharts is not installed yet (no chart needs it in M1; add in M3).
+React 19 + TypeScript 7 (strict) + Vite 8 · Tailwind CSS 4 (`@tailwindcss/vite`) + shadcn/ui (`radix-nova` style, Radix base, initialised with the shadcn CLI per its Vite guide) + Lucide · Recharts 3 · Zustand 5 · IndexedDB (native API behind `ProjectRepository`) · Vitest 5 + fake-indexeddb · Playwright 1.63 + axe-core.
+Exact versions are pinned (`.npmrc` save-exact) and `package-lock.json` is committed.
 
 ## Commands
 | Command | What it does |
@@ -23,27 +23,22 @@ Exact versions are pinned (`.npmrc` save-exact) and `package-lock.json` is commi
 | `npm test` | Vitest unit/store tests |
 | `npm run build` | Typecheck + production build to `dist/` |
 | `npm run preview` | Serve `dist/` (http://localhost:4173) |
-| `npm run e2e` | Builds, serves on :4173, runs Playwright (Chromium). First time on a new machine: `npx playwright install chromium` |
+| `npm run e2e` | Builds, serves on :4173, runs Playwright (Chromium) incl. axe scans. First time on a new machine: `npx playwright install chromium` |
+| `npx tsx scripts/matrix.ts` · `encounter.ts` · `case-study.ts` | Real-engine reports for the sample (the case study's numbers come from the last one) |
 
 ## Architecture
 ```
-src/domain/     Pure TS. No React, no storage, no DOM APIs except crypto.randomUUID. 100% unit-testable.
-  types.ts        Entities, Effect discriminated union, reserved M2/M3 types
-  defaults.ts     Factories + DEFAULT_RULES
-  validation.ts   Value-level issues (non-blocking, shown inline, counted on Dashboard)
-  migrations.ts   schemaVersion detection + ordered migration chain (v0 → v1)
-  schema.ts       Structural parse of untrusted JSON (blocking): types, refs, duplicate IDs
-  io.ts           Export/import JSON, import planning (new vs conflict), clone-with-new-IDs
-  operations.ts   Immutable CRUD / duplicate / assign / reorder / delete-with-refs / query
-  stats.ts        Dashboard metrics, derived only
-  sample.ts       Built-in Dark Wuxia demo project (fixed IDs)
-src/persistence/ ProjectRepository interface, memory + native IndexedDB implementations, debounced autosaver
-src/store/      Zustand vanilla store (createAppStore(repo)) = thin wrapper over domain/operations + persistence; React binding in context.tsx
-src/app/        App root, AppShell (top bar, sidebar), hash router (#/view/id), save status, import/export
-src/features/   workspace · dashboard · characters · skills · settings (each view: empty / loading / error states)
-src/components/ ui/ = shadcn primitives (generated; small local edits noted in ROADMAP D-16) · common/ = fields, DataTable, dialogs, states
-src/engine/     (M2) Pure TS combat engine, runs in a Web Worker
-e2e/            Playwright critical paths + axe WCAG scans
+src/domain/       Pure TS model (schema v3): types, validation, migrations v0→v3, schema parse, io, operations, versions/diff, stats, sample
+src/engine/       Pure TS: battle (team engine), prng, damage, resolve (effective stats), duel, encounter, analysis (Wilson), hints,
+                  export (CSV/JSON), unityExport, jobs (chunked), sim.worker + client (Web Worker), run records
+src/persistence/  ProjectRepository (projects, activity, runs, snapshots); IndexedDB DB v2 + in-memory; debounced autosaver
+src/store/        Zustand vanilla store (createAppStore(repo)); React binding in context.tsx
+src/app/          App root (lazy views), AppShell, hash router (#/view/id), save status, import/export
+src/features/     workspace · dashboard · characters · skills · equipment · combat · encounters · economy · analytics · versions · settings · sim (shared results/compare)
+src/components/   ui/ = shadcn primitives (local edits: DESIGN_SYSTEM.md) · common/ = fields, DataTable, dialogs, states
+e2e/              Playwright critical paths + axe WCAG scans
+scripts/          Real-engine reports (tsx)
+docs/             ROADMAP (decisions, verification log), PRODUCT_SPEC, DESIGN_SYSTEM, COMBAT_ENGINE, CASE_STUDY, RELEASE, unity/
 ```
 
 ### Rules of the domain layer
@@ -52,6 +47,10 @@ e2e/            Playwright critical paths + axe WCAG scans
 - Deleting a referenced skill requires an explicit `{ removeReferences: true }` — the UI passes it only after the user confirms.
 - New effect kinds = new member of the `Effect` union + a `case` in `validateEffect` and `parseEffect` (the `never` guard enforces this). No migration needed for additive kinds.
 - Changing the persisted shape = bump `CURRENT_SCHEMA_VERSION`, append a migration, add a fixture test. Never edit a shipped migration.
+- Changing battle rules in a way that can change results = bump `ENGINE_VERSION`, update docs/COMBAT_ENGINE.md, add a test.
+- Every displayed rate carries n and a Wilson interval; hints compare only against designer-set targets.
+- A cancelled simulation is stored with `isComplete: false` and must be labelled incomplete wherever it's shown.
+- Views selecting derived lists from the store must memoise (`useMemo`) — never filter inside a Zustand selector.
 
 ## Design tokens
 bg `#111318` · surface `#1B1E26` · accent `#8B5CF6` · text `#F1F2F5` · muted `#9297A5` · 8px spacing grid.

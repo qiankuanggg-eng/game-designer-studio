@@ -1,9 +1,31 @@
 # Roadmap — Game Designer Studio
 
-Status legend: ✅ done & verified · 🟡 partial · ⏳ not started · ⛔ blocked
+Status legend: ✅ done & verified · 🟡 partial / prepared · ⏳ not started
 
-## M1 — Data & editing (current)
+## Overview
 
+| Milestone | Status | Key evidence |
+|---|---|---|
+| M1 Data & editing | ✅ | CRUD, validation, migrations, autosave, import/export, sample, a11y (see M1 table below) |
+| M2 Combat Lab | ✅ | Team engine + Worker; 29 engine/job tests; Combat Lab e2e (seed reproducibility, replay, cancel → incomplete) |
+| M3 Analytics & Versions | ✅ | Wilson CI, hints, snapshots, diff, same-seed A/B, CSV/JSON; schema v2; e2e incl. axe with data |
+| M4 Encounters → Equipment → Economy | ✅ | Schema v3; encounter engine; difficulty curve; effective stats; runs-to-afford; e2e incl. axe with data |
+| M5 Portfolio | 🟡 | README, real case study, screenshots, 45 s demo recording, Unity export preview. **Not published** (needs approval). |
+
+## Verification log (run in the build sandbox, 2026-11-27)
+
+| Command | Result |
+|---|---|
+| `npm run typecheck` (`tsc -b`, strict + noUncheckedIndexedAccess + exactOptionalPropertyTypes) | 0 errors |
+| `npm test` (Vitest 5) | 15 files, **134 passed**, 0 failed |
+| `npm run build` | OK. Initial JS 464 kB (148 kB gzip); largest lazy chunk 424 kB (Recharts + results); no Vite size warning |
+| `npm run e2e` (Playwright 1.63, Chromium 158) | **15 passed** (critical path, referenced delete, keyboard, import/export, Combat Lab, M3, M4, axe on 11 routes, default and data-filled states) |
+| Sub-path static hosting check | `dist/` served from `/gds/`: sample, 1,000-battle run (Worker), no console errors |
+| Performance | 10,000 duel battles in 0.86 s in the browser; 1,000 encounter runs in 0.34 s; 240,000 battles in about 7.3 s in Node |
+
+Not verified: manual screen-reader pass (NVDA/VoiceOver); browsers other than Chromium; Unity import of the C# classes; real users.
+
+## M1 — Data & editing ✅
 | # | Deliverable | Status | Acceptance criteria |
 |---|---|---|---|
 | 1 | Repo init, CLAUDE.md, ROADMAP | ✅ | Local git history, no remote |
@@ -19,60 +41,69 @@ Status legend: ✅ done & verified · 🟡 partial · ⏳ not started · ⛔ blo
 | 11 | App shell, Planned modules, a11y, states | ✅ | axe: 0 WCAG 2.1 A/AA violations on 5 views; keyboard e2e (skip link, row arrows); tablet landscape 1024×768 checked by screenshot |
 | 12 | Playwright path: open sample → new character → bind skill → reload → persists | ✅ | Passes (also checks priority order and HP survive reload) |
 
-**Verification (2026-11-27, run in the build sandbox):** `npm run typecheck` 0 errors · `npm test` 68 passed, 1 todo · `npm run build` OK (JS 508 kB / 156 kB gzip) · `npm run e2e` 9/9 passed, two consecutive runs.
+## M2 — Combat Lab ✅
 
-### M1 known issues / limits
-- JS bundle is 508 kB (Vite warns above 500 kB). Code-split per view in M2 when the engine/worker lands.
-- axe scans default view states only; open dialogs/menus were not scanned. Radix primitives handle focus trapping, but a manual screen-reader pass (NVDA/VoiceOver) has not been done.
-- Below ~1024 px wide the table area scrolls horizontally; phones are out of scope.
-- No undo/redo. Destructive actions are confirmed instead.
-- Inline name edits in Project Settings allow an empty name (shown as an error) while typing; Workspace rename refuses empty names.
-- If you click "Open sample project" and immediately navigate elsewhere, you are taken to the Dashboard when it finishes opening.
-- Storage is per browser profile. Clearing site data deletes projects — export JSON to back up.
+- Pure-TS engine (`src/engine`), event-driven, team-based (D-22); rules in [COMBAT_ENGINE.md](COMBAT_ENGINE.md).
+- Skills replace basic attacks by priority when ready; `skillsReadyAtStart` is configurable; fixed same-tick resolution; mutual kill = draw; time and event caps = draw with a reason.
+- Master seed + mulberry32; per-battle derived seeds; single-battle replay with event log.
+- 100 / 1,000 / 10,000 battles in a Web Worker with progress and cancel. Cancelled runs are stored and labelled **incomplete** everywhere.
+- Tests: damage floor, both formulas, crit 0/1, canCrit=false, cooldowns, priority, simultaneous actions, seed reproducibility, replay = batch, caps, draws, invalid input, chunking, cancellation.
 
-## M2 — Combat Lab (engine)
-- Standalone pure-TS engine (`src/engine`, no React), event-driven time, 1v1.
-- Rules: basic attack every `attackInterval`; when a skill is off cooldown it **replaces** the next basic attack, chosen by priority order; skills ready at t=0 by default (configurable `skillsReadyAtStart`).
-- Same-timestamp resolution: fixed, documented order (proposal: process by time, then attacker before defender, then by event sequence number; damage from both actions applies before the death check → simultaneous death = **draw**).
-- Damage per `Project.rules`: subtractive `max(1, atk×m − def)` / ratio `max(1, atk×m×K/(K+def))`; crit (if `canCrit`) × `critMultiplier`; basic attack multiplier = 1.
-- Exceeding `maxBattleTime` or `maxEvents` → draw with recorded reason.
-- Explicit master seed, deterministic PRNG (mulberry32), per-battle seed derived from master seed + index → any battle replayable alone.
-- 100 / 1,000 / 10,000 battles in a Web Worker with progress and cancel; cancelled runs are flagged **incomplete** and never shown as complete.
-- Tests: damage floor, both formulas, crit at 0 and 1, cooldowns, simultaneous actions, seed reproducibility, termination caps, draws, invalid input.
-- Docs: COMBAT_ENGINE.md.
+## M3 — Analytics & Versions ✅
 
-## M3 — Analytics & Versions
-- A/B win rate, draw rate (denominator = completed battles), mean duration, damage, DPS, distributions, single-battle event log; metric definitions explained on-page.
-- Wilson 95% CI + sample size + seed on win/draw rates; overlapping intervals → "difference may not be significant".
-- Immutable version snapshots (characters + skills + rules + engine version); A/B between versions with a diff view.
-- Configurable balance targets (no default "50% is optimal"); every rule-based hint names the metric it is based on.
-- JSON / CSV export. Tests: denominators, CI math, snapshot immutability.
+- Analytics: outcome bar, rate table (k / n, Wilson 95%), duration/damage histograms with table views, DPS, draw reasons, replay, on-page metric definitions, CSV + JSON export.
+- Balance targets (schema v2): project default + per-matchup, all unset by default; explainable hints with "Based on: …".
+- Versions: immutable snapshots, field-level diff, same-seed A/B with an overlap → "may not be significant" message, engine-version and matchup mismatch warnings.
+- Tests: denominators, Wilson reference values, overlap logic, hints, snapshot immutability (frozen + repository refuses overwrite), diff, CSV/JSON.
 
-## M4 — Extension modules
-1. **Encounters** first: multi-enemy / consecutive waves / difficulty curve — one real roguelite closed loop.
-2. Equipment stat stacking. 3. Economy (sources/sinks). One real workflow each before widening.
-- New Effect kinds as needed (status effects, neili resource).
+## M4 — Extension modules ✅
 
-## M5 — Portfolio release
-Online demo, README, demo video, screenshots, a real case study (e.g. "Guardian beats Assassin too hard → tune → A/B verify"). V3: Unity export sample, optional collaboration. **Any public release needs product-owner approval.**
+1. **Encounters**: hero vs consecutive waves; HP carries over; heal between waves; a loss or draw ends the run; per-wave clear-given-reached and survival with Wilson intervals; run replay wave by wave.
+2. **Equipment**: items with flat stacking modifiers; equip/unequip in the inspector; effective stats shown and used by every simulation; invalid gear refused.
+3. **Economy**: wave rewards (sources) vs item costs (sinks); expected gold per wave; expected runs to afford; share of single runs that afford an item.
+- Effect types: still `damage` only. The union is ready, and the case study names the next one worth adding (armor-break / true damage).
+
+## M5 — Portfolio 🟡
+
+- ✅ README with screenshots, quick start and architecture.
+- ✅ Real case study ([CASE_STUDY.md](CASE_STUDY.md)) from `scripts/case-study.ts` (raw output committed).
+- ✅ Screenshots: `docs/screenshots/m1/` (M1 record), `docs/screenshots/final/` (14 views incl. tablet).
+- ✅ Demo recording `docs/media/demo-walkthrough.mp4` (45 s, silent, real app).
+- ✅ Unity export preview (D-35).
+- ⏳ Public repo + hosted demo: prepared in [RELEASE.md](RELEASE.md), **waiting for approval**. License not chosen.
+- ⏳ Optional collaboration (D-36).
 
 ---
 
-## Sample design — Dark Wuxia
-All four are level 10. Intended counter cycle **under the subtractive formula** (the sample project's setting):
+## Sample design — Dark Wuxia (measured)
 
-```
-Bandit ──beats──▶ Guardian ──beats──▶ Assassin ──beats──▶ Bandit
-                   Swordsman: generalist, no hard counter
-```
-- **Bandit** (HP 820, ATK 100, DEF 10, 1.3s, Reckless Cleave ×2.8 / 5s): few huge hits punch through flat defense.
-- **Guardian** (HP 1300, ATK 46, DEF 70, 1.5s, Iron Mountain ×2.4 / 8s, can't crit): flat 70 DEF nearly erases light hits.
-- **Assassin** (HP 800, ATK 54, DEF 20, 0.6s, 35% crit ×2.0; Heartpiercer ×3.0 / 10s, Shadow Needle ×1.4 / 3s): crit-heavy flurries shred low DEF.
-- **Swordsman** (HP 1050, ATK 66, DEF 35, 1.0s, 10% crit ×1.6, Flowing River Cut ×1.8 / 4s): baseline.
+Duel archetypes, all level 10. Numbers below are **real engine results** (`npx tsx scripts/matrix.ts`, 10,000 battles per pairing, seed 20261127). Row win % vs column (draw %):
 
-**Why it's interesting for M2/M3:** with only damage effects, the **ratio** formula scales every attacker's damage against a defender by the same factor, so matchups collapse into a near-transitive power ranking (no cycle). Flat subtraction is what creates the counters. Toggling the formula is therefore a ready-made experiment.
+**Subtractive** (the sample's setting):
 
-**Honesty note:** numbers were tuned with a back-of-envelope *expected-DPS / time-to-kill* estimate (no variance, no cooldown timing, no turn order) — **not** a simulation. Estimated TTK ratios (row vs column, < 1 = row kills first), subtractive: Bandit→Guardian 0.86, Guardian→Assassin 0.39, Assassin→Bandit 0.83. Guardian vs Assassin is likely too lopsided; that is a candidate for the M5 case study. M2 must verify with the real engine.
+| | Swordsman | Bandit | Assassin | Guardian |
+|---|---|---|---|---|
+| Swordsman | — | 40.7% | 84.6% (0.2) | 0.0% |
+| Bandit | 59.3% | — | 16.3% (7.2) | 100.0% |
+| Assassin | 15.4% (0.2) | 76.5% (7.2) | — | 0.0% |
+| Guardian | 100.0% | 0.0% | 100.0% | — |
+
+The intended counter cycle exists (Bandit → Guardian → Assassin → Bandit), but several matchups are **100/0**: flat defense creates cliffs. This is the problem the case study investigates.
+
+**Ratio** (K = 100): Assassin wins against everyone (95.7% / 94.7% / 100%), and Guardian loses every matchup. With only damage effects, ratio defense scales every attacker equally, so the counters disappear.
+
+My earlier back-of-envelope estimate (M1) predicted a mild cycle; the real engine showed it is far more extreme. The estimate is superseded.
+
+**Encounter "Ambush on the Mountain Road"** (hero Swordsman, heal 30%, 10,000 runs, `npx tsx scripts/encounter.ts`):
+
+| Loadout | Full clear | Mean gold/run |
+|---|---|---|
+| No gear | 0.0% (waves 1–3: 100%, wave 4: 96.8%, boss: 0%) | 103.6 |
+| Iron Vambraces (+15 DEF, 120g) | 32.8% | 134.5 |
+| Tempered Blade (+10 ATK, +5% crit, 200g) | 2.4% | 106.8 |
+| Thousand-Year Ginseng (+250 HP, 300g) | 3.5% | 108.1 |
+
+The cheapest item is by far the strongest answer to the boss: an economy and balance finding the tool surfaces on its own.
 
 ---
 
@@ -101,10 +132,38 @@ Bandit ──beats──▶ Guardian ──beats──▶ Assassin ──beats�
 | D-20 | Kept the native IndexedDB repository (D-13) instead of switching to `idb` now that installs work. | It is tested (fake-indexeddb + real Chromium e2e); swapping is a one-file change if needed. |
 | D-21 | shadcn base = Radix (`-b radix`, preset `nova`). | Mature, accessible primitives (focus trap, roving focus) suit a keyboard-heavy workbench. |
 | D-12 | Muted text `#9297A5`: 6.36:1 on bg, 5.71:1 on surface — passes AA. | Measured with the WCAG relative-luminance formula. |
+| D-22 | **Engine is team-based** (N vs M) from M2; a 1v1 duel is the one-vs-one case. | M4 encounters reuse the same, already-tested battle rules instead of a second engine. |
+| D-23 | Times are **integer milliseconds**; the first action happens at t = attackInterval; each action draws exactly one random number; same-millisecond actions resolve as one tick with damage applied together (see COMBAT_ENGINE.md). | Deterministic and order-independent: processing order never decides who survives. |
+| D-24 | Seeds: mulberry32 + a splitmix-style `deriveSeed(master, index)`; encounter wave seeds = `deriveSeed(runSeed, wave)`. | Any battle, run or wave can be replayed alone. |
+| D-25 | Runs store **frozen inputs** (resolved combatants + rules) and per-battle arrays in IndexedDB (DB v2 `runs` store); deleting a project cascades to its runs and snapshots. | Replays and comparisons stay exact after edits; no orphaned data. |
+| D-26 | Rates use completed battles as the denominator, with Wilson 95% intervals. "Not significant" means the intervals overlap (conservative), and the UI says so. | Spec M3; easy to explain on the page. |
+| D-27 | Balance targets (schema v2) are all **unset by default**; matchup targets override the project default; hints are decisive only when the whole interval is past a boundary, otherwise "inconclusive". | Spec: don't assume 50%; hints must be explainable. |
+| D-28 | Snapshots are deep-frozen in memory, written with IndexedDB `add()` (an existing ID is refused), and have no update path; they can be deleted. | Immutability enforced in three places; deleting keeps the user in control of storage. |
+| D-29 | Schema v3: items with flat additive modifiers and a gold cost, `character.equipmentIds`, encounters with waves (enemy IDs, may repeat; gold reward) and heal-between-waves. Effective stats are validated; invalid gear is refused, not clamped. | One real workflow each for M4 (Encounters → Equipment → Economy), as the spec orders. |
+| D-30 | Deleting a character removes it from waves and clears it as hero (a visible validation issue), and the confirmation lists affected encounters. Deleting an equipped item works like deleting a referenced skill (list, confirm, unequip). | Same "show references, then confirm" rule everywhere. |
+| D-31 | **Sample roster extended** with 3 `Enemy`-class characters (Thug, Hired Knife, Bodyguard) and one 5-wave encounter, tuned with the real engine. Duel archetypes unchanged. | With duel characters as wave enemies, the encounter measured 0% full clear even with gear (unplayable), and the first enemy draft measured 100%. |
+| D-32 | Chart palette A `#8B5CF6` / B `#E76624` / draws `#00A888`, validated (all checks pass) on `#1B1E26`; every chart has a text legend or table. | dataviz method; never colour alone. |
+| D-33 | Views are code-split with `React.lazy`; initial JS 464 kB (148 kB gzip), Recharts loads with the simulation views. | M1 known issue (bundle > 500 kB) resolved. |
+| D-34 | Build uses `base: "./"` + hash routing. Tested from a sub-path (`/gds/`), including the Worker. | Any static host (e.g. GitHub Pages) works without configuration. |
+| D-35 | Unity export (V3 preview): JsonUtility-shaped JSON + C# classes. Tests check the JsonUtility constraints and that every exported field exists in the C# file. **The C# was not compiled** (no C# toolchain in the build environment). | Delivered as a preview; honest about what's verified. |
+| D-36 | Collaboration (V3, optional) **not implemented**. | It needs a server/accounts, which conflicts with the first-version constraints; needs an explicit owner decision. |
+| D-37 | Publishing (public repo, hosted demo) **not done**; prepared in docs/RELEASE.md. No license chosen. | Project rule: public release requires owner approval. |
+
+## Known issues / limits
+
+- Manual screen-reader testing not done; axe covers automated WCAG A/AA checks on the scanned views (default and data-filled states; open dialogs only partly).
+- Tested only in Chromium.
+- Below ~1024 px wide, tables scroll horizontally; phones are out of scope.
+- No undo/redo; destructive actions are confirmed instead.
+- One simulation at a time. Navigating away keeps it running, but its progress shows only on Combat Lab / Encounters / Versions.
+- "Open sample project" followed by immediate navigation sends you to the Dashboard when opening finishes.
+- Encounter target selection is "first living enemy"; there is no AoE or targeting AI yet.
+- Unity C# classes are untested in Unity (D-35). The demo video has no narration.
+- Storage is per browser profile; clearing site data deletes projects — export JSON to back up.
 
 ## TODO
-- [ ] Product-owner review: D-10 value rules, D-16 colour tokens, sample numbers (Guardian vs Assassin likely too lopsided).
-- [ ] M2 kickoff after M1 sign-off (see M2 above). Write COMBAT_ENGINE.md with the engine.
-- [ ] PRODUCT_SPEC.md and DESIGN_SYSTEM.md when the relevant milestone closes (per agreement, not written in M1).
-- [ ] Code-split views; scan dialogs with axe; manual screen-reader pass.
-- [ ] v1 → v2 migration fixture when schema v2 ships (test `todo` placeholder exists).
+
+- [ ] Owner decisions: license, publish (RELEASE.md), D-10 value rules, D-16 colours.
+- [ ] Engine 1.1: an armor-break or true-damage effect type (motivated by the case study); give the Hired Knife its own skill to decouple encounter tuning.
+- [ ] Manual NVDA/VoiceOver pass; Firefox/Safari checks.
+- [ ] Verify GdsData.cs in Unity.

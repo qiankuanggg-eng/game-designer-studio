@@ -9,7 +9,7 @@ Engine version **1.0.0** (`src/engine/types.ts → ENGINE_VERSION`). Pure TypeSc
 - It checks the character, its skills and the project rules first. Invalid input (HP ≤ 0, crit chance outside 0–1, negative cooldown, missing skill…) is **refused** with readable errors; it is never simulated.
 - Times are converted from seconds to **integer milliseconds**. Attack intervals below 1 ms become 1 ms.
 - Skills keep the character's order: index 0 has the highest cast priority.
-- Effective stats are the base stats plus equipment modifiers (equipment is added in M4).
+- **Effective stats** = base stats + the sum of every equipped item's modifiers (flat, additive, order-independent). Effective stats are validated like base stats: gear that pushes crit chance above 1 or attack interval to ≤ 0 is refused with an explanation, never silently clamped.
 
 ## Battle rules
 
@@ -25,6 +25,15 @@ Engine version **1.0.0** (`src/engine/types.ts → ENGINE_VERSION`). Pure TypeSc
 | 8 | After each tick: both teams defeated → **draw (`simultaneousDeath`)**; one team defeated → the other team wins. |
 | 9 | If the next tick would start after `maxBattleTime` → **draw (`maxBattleTime`)**, with duration = maxBattleTime. |
 | 10 | Each action counts as one event. Once `maxEvents` actions have been processed, no more actions run; if the battle is still undecided at the end of that tick → **draw (`maxEvents`)**. A kill on exactly the last allowed event still counts as a win. |
+
+## Encounters (team battles in sequence)
+
+- An encounter is a hero against waves, in order. Each wave is one battle: `[hero]` vs `[all wave enemies]`, using the rules above. Enemies all act on their own timers; each targets the hero, and the hero targets the first living enemy.
+- The hero's HP carries over. After a cleared wave the hero heals `healBetweenWaves × maxHP` (capped at max HP). Cooldowns reset at the start of each wave.
+- A lost or drawn wave (any draw reason) ends the run at that wave. Each cleared wave pays its gold reward.
+- Run *i* uses `deriveSeed(master, i)`; wave *w* of that run uses `deriveSeed(runSeed, w)`, so any run, or any wave in it, replays alone.
+- Per wave, Analytics reports **clear given reached** (cleared ÷ runs that started the wave) and **alive after wave** (cleared ÷ all runs), both with Wilson 95% intervals.
+- Economy: expected gold per run = Σ reward × share of runs clearing that wave; expected runs to afford an item = cost ÷ mean gold per run.
 
 ## Randomness and reproducibility
 
