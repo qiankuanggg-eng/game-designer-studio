@@ -46,17 +46,22 @@ export function planImport(doc: ProjectDocument, existing: readonly Pick<Project
 }
 
 /**
- * Deep-copies a project with fresh IDs for the project, every character and
- * every skill, remapping skill references. Used for "Import as copy" and
- * "Duplicate project".
+ * Deep-copies a project with fresh IDs for the project and every entity
+ * (characters, skills, items, encounters, waves), remapping every reference:
+ * skill and equipment lists, encounter heroes and wave enemies, matchup targets.
+ * Used for "Import as copy".
  */
 export function cloneProjectWithNewIds(project: Project, nameSuffix = " (copy)"): Project {
-  const skillMap = new Map<Id, Id>();
-  const skills = project.skills.map((s) => {
+  const remap = new Map<Id, Id>();
+  const fresh = (old: Id) => {
     const id = createId();
-    skillMap.set(s.id, id);
-    return { ...s, id, effects: s.effects.map((e) => ({ ...e })) };
-  });
+    remap.set(old, id);
+    return id;
+  };
+  const r = (old: Id) => remap.get(old) ?? old;
+  const skills = project.skills.map((s) => ({ ...s, id: fresh(s.id), effects: s.effects.map((e) => ({ ...e })) }));
+  const items = project.items.map((i) => ({ ...i, id: fresh(i.id), mods: { ...i.mods } }));
+  const characterIds = project.characters.map((c) => fresh(c.id));
   const ts = nowIso();
   return {
     ...project,
@@ -66,11 +71,15 @@ export function cloneProjectWithNewIds(project: Project, nameSuffix = " (copy)")
     updatedAt: ts,
     isSample: false,
     rules: { ...project.rules },
+    balance: { ...project.balance, matchups: project.balance.matchups.map((m) => ({ ...m, aId: r(m.aId), bId: r(m.bId), winRate: { ...m.winRate } })) },
     skills,
-    characters: project.characters.map((c) => ({
-      ...c,
+    items,
+    characters: project.characters.map((c, i) => ({ ...c, id: characterIds[i]!, skillIds: c.skillIds.map(r), equipmentIds: c.equipmentIds.map(r) })),
+    encounters: project.encounters.map((e) => ({
+      ...e,
       id: createId(),
-      skillIds: c.skillIds.map((sid) => skillMap.get(sid) ?? sid),
+      heroId: e.heroId ? r(e.heroId) : "",
+      waves: e.waves.map((w) => ({ ...w, id: createId(), enemyIds: w.enemyIds.map(r) })),
     })),
   };
 }

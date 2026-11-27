@@ -1,16 +1,16 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
-import { createCharacter, createProject as newProject, createSkill, nowIso } from "@/domain/defaults";
+import { createCharacter, createEncounter, createItem, createProject as newProject, createSkill, nowIso } from "@/domain/defaults";
 import { cloneProjectWithNewIds, exportFileName, exportProjectJson, parseProjectJson, planImport } from "@/domain/io";
 import * as ops from "@/domain/operations";
 import { fail, ok, type Result } from "@/domain/result";
 import { createSampleProject, SAMPLE_PROJECT_ID } from "@/domain/sample";
-import type { BalanceTargets, Character, CombatRules, Id, Project, Range, Skill, VersionSnapshot } from "@/domain/types";
+import type { BalanceTargets, Character, CombatRules, Encounter, Id, Item, Project, Range, Skill, VersionSnapshot } from "@/domain/types";
 import { createSnapshot as buildSnapshot } from "@/domain/versions";
 import { createAutosaver, type Autosaver, type SaveState } from "@/persistence/autosave";
 import { startJob as defaultStartJob, type RunningJob } from "@/engine/client";
 import type { SimJob } from "@/engine/jobs";
-import { checkRules, resolveCombatant } from "@/engine/resolve";
-import type { DuelRun, SimulationRun } from "@/engine/run";
+import { checkRules, resolveCombatant, resolveEncounter } from "@/engine/resolve";
+import type { DuelRun, EncounterRun, SimulationRun } from "@/engine/run";
 import { ENGINE_VERSION } from "@/engine/types";
 import { summarize, type ActivityEntry, type ActivityKind, type ProjectRepository, type ProjectSummary } from "@/persistence/types";
 
@@ -100,6 +100,20 @@ export interface AppActions {
   setMatchupTarget(aId: Id, bId: Id, winRate: Range | null, note?: string): Result<void>;
   createSnapshot(label: string, note?: string): Promise<Result<VersionSnapshot>>;
   deleteSnapshot(id: Id): Promise<void>;
+
+  addItem(overrides?: Partial<Omit<Item, "id">>): Result<Id>;
+  updateItem(id: Id, patch: Partial<Omit<Item, "id">>): Result<void>;
+  duplicateItem(id: Id): Result<Id>;
+  deleteItem(id: Id, opts?: { removeReferences?: boolean }): Result<void>;
+  equipItem(characterId: Id, itemId: Id): Result<void>;
+  unequipItem(characterId: Id, itemId: Id): Result<void>;
+
+  addEncounter(overrides?: Partial<Omit<Encounter, "id">>): Result<Id>;
+  updateEncounter(id: Id, patch: Partial<Omit<Encounter, "id">>): Result<void>;
+  duplicateEncounter(id: Id): Result<Id>;
+  deleteEncounter(id: Id): Result<void>;
+  /** Validates and starts a batch of full encounter runs. */
+  startEncounter(req: { encounterId: Id; runs: number; masterSeed: number; skillsReadyAtStart: boolean }): Result<Promise<EncounterRun>>;
 }
 
 export type AppStore = StoreApi<AppState & AppActions>;
@@ -360,6 +374,7 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
         return ok(
           running.result
             .then(async (res) => {
+              if (res.kind !== "duel") throw new Error("Unexpected job result.");
               const run: DuelRun = {
                 id: crypto.randomUUID(),
                 projectId,
@@ -412,6 +427,80 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
       async deleteSnapshot(id) {
         await repo.deleteSnapshot(id);
         set((s) => ({ snapshots: s.snapshots.filter((x) => x.id !== id) }));
+      },
+
+      addItem(overrides = {}) {
+        const it = createItem(overrides);
+        return mutate((p) => {
+          const r = ops.addItem(p, it);
+          return r.ok ? ok({ project: r.value, value: it.id }) : r;
+        });
+      },
+      updateItem: (id, patch) => mutate((p) => simple(ops.updateItem(p, id, patch))),
+      duplicateItem: (id) =>
+        mutate((p) => {
+          const r = ops.duplicateItem(p, id);
+          return r.ok ? ok({ project: r.value.project, value: r.value.newId }) : r;
+        }),
+      deleteItem: (id, o = {}) => mutate((p) => simple(ops.deleteItem(p, id, o))),
+      equipItem: (cid, iid) => mutate((p) => simple(ops.equipItem(p, cid, iid))),
+      unequipItem: (cid, iid) => mutate((p) => simple(ops.unequipItem(p, cid, iid))),
+
+      addEncounter(overrides = {}) {
+        const e = createEncounter(overrides);
+        return mutate((p) => {
+          const r = ops.addEncounter(p, e);
+          return r.ok ? ok({ project: r.value, value: e.id }) : r;
+        });
+      },
+      updateEncounter: (id, patch) => mutate((p) => simple(ops.updateEncounter(p, id, patch))),
+      duplicateEncounter: (id) =>
+        mutate((p) => {
+          const r = ops.duplicateEncounter(p, id);
+          return r.ok ? ok({ project: r.value.project, value: r.value.newId }) : r;
+        }),
+      deleteEncounter: (id) => mutate((p) => simple(ops.deleteEncounter(p, id))),
+
+      startEncounter(req) {
+        const project = get().current;
+        if (!project) return fail("No project is open.");
+        if (get().activeJob) return fail("A simulation is already running.");
+        if (!Number.isInteger(req.runs) || req.runs < 1) return fail("Run count must be a positive whole number.");
+        const resolved = resolveEncounter(project, req.encounterId, req.skillsReadyAtStart);
+        if (!resolved.ok) return resolved;
+        const enc = project.encounters.find((e) => e.id === req.encounterId)!;
+        const inputs = resolved.value;
+        set({ activeJob: { label: enc.name, completed: 0, requested: req.runs, cancelling: false } });
+        running = startJob({ kind: "encounter", inputs, masterSeed: req.masterSeed, battles: req.runs }, (completed, requested) =>
+          set((s) => (s.activeJob ? { activeJob: { ...s.activeJob, completed, requested } } : {})),
+        );
+        const projectId = project.id;
+        return ok(
+          running.result
+            .then(async (res) => {
+              if (res.kind !== "encounter") throw new Error("Unexpected job result.");
+              const run: EncounterRun = {
+                id: crypto.randomUUID(),
+                projectId,
+                kind: "encounter",
+                createdAt: nowIso(),
+                engineVersion: ENGINE_VERSION,
+                config: { encounterId: enc.id, encounterName: enc.name, heroName: inputs.hero.name, runs: req.runs, masterSeed: req.masterSeed, skillsReadyAtStart: req.skillsReadyAtStart },
+                inputs,
+                requested: res.requested,
+                completed: res.completed,
+                isComplete: res.isComplete,
+                batch: res.batch,
+              };
+              await repo.putRun(run);
+              if (get().current?.id === projectId) set((s) => ({ runs: [run, ...s.runs] }));
+              return run;
+            })
+            .finally(() => {
+              running = null;
+              set({ activeJob: null });
+            }),
+        );
       },
     };
   });

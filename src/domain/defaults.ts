@@ -1,5 +1,5 @@
 import { createId } from "./ids";
-import type { BalanceTargets, Character, CombatRules, Project, Skill } from "./types";
+import type { BalanceTargets, Character, CombatRules, Encounter, Item, Project, Skill, StatMods, Wave } from "./types";
 
 export const DEFAULT_RULES: Readonly<CombatRules> = Object.freeze({
   damageFormula: "ratio",
@@ -27,7 +27,23 @@ export function createProject(input: { name: string; description?: string }): Pr
     balance: emptyBalanceTargets(),
     characters: [],
     skills: [],
+    items: [],
+    encounters: [],
   };
+}
+
+export const zeroMods = (): StatMods => ({ hp: 0, attack: 0, defense: 0, attackInterval: 0, critChance: 0, critMultiplier: 0 });
+
+export function createItem(overrides: Partial<Omit<Item, "id">> = {}): Item {
+  return { id: createId(), name: "New Item", description: "", slot: "", mods: zeroMods(), cost: 100, ...overrides };
+}
+
+export function createWave(overrides: Partial<Omit<Wave, "id">> = {}): Wave {
+  return { id: createId(), name: "Wave", enemyIds: [], reward: 10, ...overrides };
+}
+
+export function createEncounter(overrides: Partial<Omit<Encounter, "id">> = {}): Encounter {
+  return { id: createId(), name: "New Encounter", description: "", heroId: "", waves: [], healBetweenWaves: 0.25, ...overrides };
 }
 
 export function createCharacter(overrides: Partial<Omit<Character, "id">> = {}): Character {
@@ -43,6 +59,7 @@ export function createCharacter(overrides: Partial<Omit<Character, "id">> = {}):
     critChance: 0.1,
     critMultiplier: 1.5,
     skillIds: [],
+    equipmentIds: [],
     notes: "",
     ...overrides,
   };

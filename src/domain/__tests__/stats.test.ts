@@ -6,11 +6,11 @@ import { computeProjectStats } from "../stats";
 describe("computeProjectStats", () => {
   it("derives counts from the sample project", () => {
     const s = computeProjectStats(createSampleProject());
-    expect(s.characterCount).toBe(4);
+    expect(s.characterCount).toBe(7);
     expect(s.skillCount).toBe(5);
     expect(s.unusedSkills).toEqual([]);
     expect(s.issueCount).toBe(0);
-    expect(s.charactersWithoutSkills).toBe(0);
+    expect(s.charactersWithoutSkills).toBe(1); // Mountain Thug only basic-attacks
   });
 
   it("counts unused skills and validation issues", () => {
@@ -20,7 +20,7 @@ describe("computeProjectStats", () => {
     const s = computeProjectStats(p);
     expect(s.unusedSkills.map((x) => x.name)).toEqual(["Unused"]);
     expect(s.issueCount).toBe(2);
-    expect(s.charactersWithoutSkills).toBe(1);
+    expect(s.charactersWithoutSkills).toBe(2);
     expect(s.classes.find((c) => c.name === "Unassigned")?.count).toBe(1);
   });
 });

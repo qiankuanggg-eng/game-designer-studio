@@ -57,7 +57,7 @@ describe("app store — project workspace", () => {
     await s().resetSample();
     expect(s().current?.rules.ratioK).toBe(100);
     await s().flushSave();
-    expect(s().current?.characters).toHaveLength(4);
+    expect(s().current?.characters).toHaveLength(7);
   });
 });
 
@@ -184,7 +184,8 @@ describe("app store — simulations", () => {
 
     // Editing the project afterwards does not change the stored inputs.
     unwrap(s().updateCharacter("sample-char-swordsman", { attack: 1 }));
-    expect((await repo.listRuns(SAMPLE_PROJECT_ID))[0]!.inputs.a.attack).toBe(66);
+    const stored = (await repo.listRuns(SAMPLE_PROJECT_ID))[0]!;
+    expect(stored.kind === "duel" && stored.inputs.a.attack).toBe(66);
   });
 
   it("cancel stores a partial run flagged incomplete", async () => {

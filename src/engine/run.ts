@@ -1,5 +1,6 @@
 import type { Id } from "@/domain/types";
 import type { DuelBattles, DuelInputs } from "./duel";
+import type { EncounterBatch, EncounterInputs } from "./encounter";
 
 /**
  * A stored simulation run. `inputs` is a frozen copy of the resolved
@@ -31,7 +32,25 @@ export interface DuelRun {
   battles: DuelBattles;
 }
 
-export type SimulationRun = DuelRun;
+/** A stored encounter batch (schema-free record, see DuelRun for the conventions). */
+export interface EncounterRun {
+  id: Id;
+  projectId: Id;
+  kind: "encounter";
+  createdAt: string;
+  engineVersion: string;
+  config: { encounterId: Id; encounterName: string; heroName: string; runs: number; masterSeed: number; skillsReadyAtStart: boolean };
+  inputs: EncounterInputs;
+  requested: number;
+  completed: number;
+  isComplete: boolean;
+  batch: EncounterBatch;
+}
+
+export type SimulationRun = DuelRun | EncounterRun;
+
+export const isDuelRun = (r: SimulationRun): r is DuelRun => r.kind === "duel";
+export const isEncounterRun = (r: SimulationRun): r is EncounterRun => r.kind === "encounter";
 
 export interface RunSummaryRow {
   id: Id;

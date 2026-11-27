@@ -1,8 +1,11 @@
 import { CURRENT_SCHEMA_VERSION, migrateToCurrent } from "./migrations";
 import { fail, ok, type Result } from "./result";
+import { STAT_KEYS } from "./types";
 import type {
   BalanceTargets,
   Character,
+  Encounter,
+  Item,
   CombatRules,
   DamageFormula,
   Effect,
@@ -112,6 +115,11 @@ function parseCharacter(c: Collector, raw: unknown, index: number): Character | 
     c.add(`${path}.skillIds[${i}]`, "must be a skill ID (text)");
     return false;
   });
+  const equipmentIds = arr(c, raw, "equipmentIds", path).filter((s, i): s is string => {
+    if (typeof s === "string") return true;
+    c.add(`${path}.equipmentIds[${i}]`, "must be an item ID (text)");
+    return false;
+  });
   return {
     id: str(c, raw, "id", path),
     name: str(c, raw, "name", path),
@@ -124,7 +132,53 @@ function parseCharacter(c: Collector, raw: unknown, index: number): Character | 
     critChance: num(c, raw, "critChance", path),
     critMultiplier: num(c, raw, "critMultiplier", path),
     skillIds,
+    equipmentIds,
     notes: str(c, raw, "notes", path, ""),
+  };
+}
+
+function parseItem(c: Collector, raw: unknown, index: number): Item | null {
+  if (!isObject(raw)) {
+    c.add(`items[${index}]`, "must be an object");
+    return null;
+  }
+  const path = label(raw, `items[${index}]`);
+  const modsRaw = isObject(raw.mods) ? raw.mods : (c.add(`${path}.mods`, "must be an object"), {});
+  const mods = Object.fromEntries(STAT_KEYS.map((k) => [k, num(c, modsRaw, k, `${path}.mods`)])) as unknown as Item["mods"];
+  return {
+    id: str(c, raw, "id", path),
+    name: str(c, raw, "name", path),
+    description: str(c, raw, "description", path, ""),
+    slot: str(c, raw, "slot", path, ""),
+    mods,
+    cost: num(c, raw, "cost", path),
+  };
+}
+
+function parseEncounter(c: Collector, raw: unknown, index: number): Encounter | null {
+  if (!isObject(raw)) {
+    c.add(`encounters[${index}]`, "must be an object");
+    return null;
+  }
+  const path = label(raw, `encounters[${index}]`);
+  return {
+    id: str(c, raw, "id", path),
+    name: str(c, raw, "name", path),
+    description: str(c, raw, "description", path, ""),
+    heroId: str(c, raw, "heroId", path, ""),
+    healBetweenWaves: num(c, raw, "healBetweenWaves", path),
+    waves: arr(c, raw, "waves", path).flatMap((w, i) => {
+      const wp = `${path}.waves[${i}]`;
+      if (!isObject(w)) return c.add(wp, "must be an object"), [];
+      return [
+        {
+          id: str(c, w, "id", wp),
+          name: str(c, w, "name", wp, ""),
+          enemyIds: arr(c, w, "enemyIds", wp).filter((e): e is string => typeof e === "string" || (c.add(`${wp}.enemyIds`, "must contain character IDs"), false)),
+          reward: num(c, w, "reward", wp),
+        },
+      ];
+    }),
   };
 }
 
@@ -207,6 +261,17 @@ function checkReferences(c: Collector, project: Project): void {
   project.balance.matchups.forEach((m, i) => {
     if (!charIds.has(m.aId) || !charIds.has(m.bId)) c.add(`balance.matchups[${i}]`, "references a missing character");
   });
+  project.items.forEach((it) => claim(it.id, `Item "${it.name}"`));
+  project.encounters.forEach((e) => claim(e.id, `Encounter "${e.name}"`));
+  const itemIds = new Set(project.items.map((it) => it.id));
+  for (const ch of project.characters) {
+    for (const iid of ch.equipmentIds) if (!itemIds.has(iid)) c.add(`Character "${ch.name}"`, `equips missing item ID "${iid}"`);
+    if (new Set(ch.equipmentIds).size !== ch.equipmentIds.length) c.add(`Character "${ch.name}"`, "equips the same item more than once");
+  }
+  for (const e of project.encounters) {
+    if (e.heroId && !charIds.has(e.heroId)) c.add(`Encounter "${e.name}"`, `hero references missing character "${e.heroId}"`);
+    for (const w of e.waves) for (const id of w.enemyIds) if (!charIds.has(id)) c.add(`Encounter "${e.name}"`, `wave "${w.name}" references missing character "${id}"`);
+  }
 }
 
 /** Parses any supported schema version, migrating to current first. */
@@ -236,6 +301,12 @@ export function parseProjectDocument(raw: unknown): Result<ProjectDocument> {
     characters: arr(c, p, "characters", "project")
       .map((ch, i) => parseCharacter(c, ch, i))
       .filter((ch): ch is Character => ch !== null),
+    items: arr(c, p, "items", "project")
+      .map((it, i) => parseItem(c, it, i))
+      .filter((it): it is Item => it !== null),
+    encounters: arr(c, p, "encounters", "project")
+      .map((e, i) => parseEncounter(c, e, i))
+      .filter((e): e is Encounter => e !== null),
   };
   for (const key of ["createdAt", "updatedAt"] as const)
     if (project[key] && Number.isNaN(Date.parse(project[key]))) c.add(`project.${key}`, "is not a valid date");

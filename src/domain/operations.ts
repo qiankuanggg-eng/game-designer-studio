@@ -1,7 +1,7 @@
 import { nowIso } from "./defaults";
 import { createId } from "./ids";
 import { fail, ok, type Result } from "./result";
-import type { BalanceTargets, Character, CombatRules, Id, Project, Range, Skill } from "./types";
+import type { BalanceTargets, Character, CombatRules, Encounter, Id, Item, Project, Range, Skill, Wave } from "./types";
 
 /**
  * Immutable project operations. Every function returns a new Project (with
@@ -69,10 +69,26 @@ export function deleteCharacter(p: Project, id: Id): Result<Project> {
   return ok(
     touch(p, {
       characters: p.characters.filter((c) => c.id !== id),
-      // Matchup targets that name the deleted character are removed with it.
+      // Matchup targets that name the deleted character are removed with it,
+      // as are its appearances as an encounter enemy. A deleted hero leaves the
+      // encounter without a hero (a visible validation issue), not silently deleted.
       balance: { ...p.balance, matchups: p.balance.matchups.filter((m) => m.aId !== id && m.bId !== id) },
+      encounters: p.encounters.map((e) =>
+        e.heroId === id || e.waves.some((w) => w.enemyIds.includes(id))
+          ? { ...e, heroId: e.heroId === id ? "" : e.heroId, waves: e.waves.map((w) => ({ ...w, enemyIds: w.enemyIds.filter((x) => x !== id) })) }
+          : e,
+      ),
     }),
   );
+}
+
+/** Encounters that use a character, for the delete confirmation. */
+export function findCharacterEncounterRefs(p: Project, characterId: Id): { encounterId: Id; name: string; asHero: boolean; waves: number }[] {
+  return p.encounters.flatMap((e) => {
+    const waves = e.waves.filter((w) => w.enemyIds.includes(characterId)).length;
+    const asHero = e.heroId === characterId;
+    return asHero || waves ? [{ encounterId: e.id, name: e.name, asHero, waves }] : [];
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -242,3 +258,108 @@ export function querySkills(p: Pick<Project, "skills" | "characters">, q: SkillQ
 export function distinctClasses(characters: readonly Character[]): string[] {
   return [...new Set(characters.map((c) => c.class).filter(Boolean))].sort(collator.compare);
 }
+
+// ---------------------------------------------------------------------------
+// Items & equipment (schema v3)
+// ---------------------------------------------------------------------------
+
+export function addItem(p: Project, item: Item): Result<Project> {
+  if (p.items.some((i) => i.id === item.id)) return fail("An item with this ID already exists.");
+  return ok(touch(p, { items: [...p.items, item] }));
+}
+
+export function updateItem(p: Project, id: Id, patch: Partial<Omit<Item, "id">>): Result<Project> {
+  const idx = p.items.findIndex((i) => i.id === id);
+  if (idx < 0) return fail("Item not found.");
+  const items = p.items.slice();
+  items[idx] = { ...items[idx]!, ...patch, id };
+  return ok(touch(p, { items }));
+}
+
+export function duplicateItem(p: Project, id: Id): Result<{ project: Project; newId: Id }> {
+  const idx = p.items.findIndex((i) => i.id === id);
+  if (idx < 0) return fail("Item not found.");
+  const src = p.items[idx]!;
+  const copy: Item = { ...src, id: createId(), name: `${src.name} (copy)`, mods: { ...src.mods } };
+  return ok({ project: touch(p, { items: [...p.items.slice(0, idx + 1), copy, ...p.items.slice(idx + 1)] }), newId: copy.id });
+}
+
+export function findItemReferences(p: Project, itemId: Id): { characterId: Id; characterName: string }[] {
+  return p.characters.filter((c) => c.equipmentIds.includes(itemId)).map((c) => ({ characterId: c.id, characterName: c.name }));
+}
+
+/** Same contract as deleteSkill: refused while equipped unless removeReferences is confirmed. */
+export function deleteItem(p: Project, id: Id, opts: { removeReferences?: boolean } = {}): Result<Project> {
+  if (!p.items.some((i) => i.id === id)) return fail("Item not found.");
+  const refs = findItemReferences(p, id);
+  if (refs.length && !opts.removeReferences) return fail(`Item is equipped by ${refs.map((r) => r.characterName).join(", ")}.`);
+  return ok(
+    touch(p, {
+      items: p.items.filter((i) => i.id !== id),
+      characters: p.characters.map((c) => (c.equipmentIds.includes(id) ? { ...c, equipmentIds: c.equipmentIds.filter((x) => x !== id) } : c)),
+    }),
+  );
+}
+
+export function equipItem(p: Project, characterId: Id, itemId: Id): Result<Project> {
+  const c = p.characters.find((x) => x.id === characterId);
+  if (!c) return fail("Character not found.");
+  if (!p.items.some((i) => i.id === itemId)) return fail("Item not found.");
+  if (c.equipmentIds.includes(itemId)) return fail("Already equipped.");
+  return updateCharacter(p, characterId, { equipmentIds: [...c.equipmentIds, itemId] });
+}
+
+export function unequipItem(p: Project, characterId: Id, itemId: Id): Result<Project> {
+  const c = p.characters.find((x) => x.id === characterId);
+  if (!c) return fail("Character not found.");
+  return updateCharacter(p, characterId, { equipmentIds: c.equipmentIds.filter((x) => x !== itemId) });
+}
+
+// ---------------------------------------------------------------------------
+// Encounters (schema v3)
+// ---------------------------------------------------------------------------
+
+export function addEncounter(p: Project, e: Encounter): Result<Project> {
+  if (p.encounters.some((x) => x.id === e.id)) return fail("An encounter with this ID already exists.");
+  return ok(touch(p, { encounters: [...p.encounters, e] }));
+}
+
+export function updateEncounter(p: Project, id: Id, patch: Partial<Omit<Encounter, "id">>): Result<Project> {
+  const idx = p.encounters.findIndex((e) => e.id === id);
+  if (idx < 0) return fail("Encounter not found.");
+  if (patch.heroId && !p.characters.some((c) => c.id === patch.heroId)) return fail("Hero not found.");
+  if (patch.waves) {
+    const known = new Set(p.characters.map((c) => c.id));
+    const missing = patch.waves.flatMap((w) => w.enemyIds).filter((id) => !known.has(id));
+    if (missing.length) return fail(`Unknown characters: ${missing.join(", ")}`);
+  }
+  const encounters = p.encounters.slice();
+  encounters[idx] = { ...encounters[idx]!, ...patch, id };
+  return ok(touch(p, { encounters }));
+}
+
+export function duplicateEncounter(p: Project, id: Id): Result<{ project: Project; newId: Id }> {
+  const src = p.encounters.find((e) => e.id === id);
+  if (!src) return fail("Encounter not found.");
+  const copy: Encounter = { ...src, id: createId(), name: `${src.name} (copy)`, waves: src.waves.map((w) => ({ ...w, id: createId(), enemyIds: [...w.enemyIds] })) };
+  return ok({ project: touch(p, { encounters: [...p.encounters, copy] }), newId: copy.id });
+}
+
+export function deleteEncounter(p: Project, id: Id): Result<Project> {
+  if (!p.encounters.some((e) => e.id === id)) return fail("Encounter not found.");
+  return ok(touch(p, { encounters: p.encounters.filter((e) => e.id !== id) }));
+}
+
+/** Helpers for editing waves through updateEncounter. */
+export const waveOps = {
+  add: (waves: Wave[], w: Wave) => [...waves, w],
+  remove: (waves: Wave[], waveId: Id) => waves.filter((w) => w.id !== waveId),
+  update: (waves: Wave[], waveId: Id, patch: Partial<Omit<Wave, "id">>) => waves.map((w) => (w.id === waveId ? { ...w, ...patch } : w)),
+  move: (waves: Wave[], from: number, to: number) => {
+    if (from < 0 || from >= waves.length || to < 0 || to >= waves.length) return waves;
+    const out = waves.slice();
+    const [m] = out.splice(from, 1);
+    out.splice(to, 0, m!);
+    return out;
+  },
+};

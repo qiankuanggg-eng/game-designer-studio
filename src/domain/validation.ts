@@ -1,4 +1,4 @@
-import type { BalanceTargets, Character, CombatRules, Effect, Id, Project, Range, Skill } from "./types";
+import { STAT_KEYS, type BalanceTargets, type Character, type CombatRules, type Effect, type Encounter, type Id, type Item, type Project, type Range, type Skill } from "./types";
 
 /**
  * Value-level validation. These rules produce *issues* shown inline next to
@@ -13,7 +13,7 @@ export interface FieldIssue {
   message: string;
 }
 
-export type EntityKind = "character" | "skill" | "rules" | "balance";
+export type EntityKind = "character" | "skill" | "rules" | "balance" | "item" | "encounter";
 
 export interface ProjectIssue extends FieldIssue {
   entity: EntityKind;
@@ -131,6 +131,28 @@ export function validateBalance(b: BalanceTargets): FieldIssue[] {
   return issues;
 }
 
+export function validateItem(item: Item): FieldIssue[] {
+  const issues: FieldIssue[] = [];
+  if (item.name.trim() === "") issues.push({ field: "name", message: "Name is required." });
+  checkNumber(issues, "cost", item.cost, "Cost", "nonNegative");
+  for (const k of STAT_KEYS) checkNumber(issues, `mods.${k}`, item.mods[k], "Modifier", "any");
+  return issues;
+}
+
+export function validateEncounter(e: Encounter, characterIds: ReadonlySet<Id>): FieldIssue[] {
+  const issues: FieldIssue[] = [];
+  if (e.name.trim() === "") issues.push({ field: "name", message: "Name is required." });
+  if (!e.heroId) issues.push({ field: "heroId", message: "Choose a hero." });
+  else if (!characterIds.has(e.heroId)) issues.push({ field: "heroId", message: "The hero no longer exists." });
+  checkNumber(issues, "healBetweenWaves", e.healBetweenWaves, "Heal between waves", "probability");
+  if (e.waves.length === 0) issues.push({ field: "waves", message: "Add at least one wave." });
+  e.waves.forEach((w, i) => {
+    if (w.enemyIds.length === 0) issues.push({ field: `waves.${i}.enemyIds`, message: `Wave ${i + 1} has no enemies.` });
+    checkNumber(issues, `waves.${i}.reward`, w.reward, `Wave ${i + 1} reward`, "nonNegative");
+  });
+  return issues;
+}
+
 export function validateProject(project: Project): ProjectIssue[] {
   const skillIds = new Set(project.skills.map((s) => s.id));
   const out: ProjectIssue[] = [];
@@ -142,6 +164,10 @@ export function validateProject(project: Project): ProjectIssue[] {
   for (const c of project.characters)
     for (const issue of validateCharacter(c, skillIds))
       out.push({ ...issue, entity: "character", entityId: c.id, entityName: c.name });
+  for (const it of project.items) for (const issue of validateItem(it)) out.push({ ...issue, entity: "item", entityId: it.id, entityName: it.name });
+  const charIds = new Set(project.characters.map((c) => c.id));
+  for (const e of project.encounters)
+    for (const issue of validateEncounter(e, charIds)) out.push({ ...issue, entity: "encounter", entityId: e.id, entityName: e.name });
   return out;
 }
 

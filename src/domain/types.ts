@@ -60,7 +60,51 @@ export interface Character {
   critMultiplier: number;
   /** Ordered; index 0 = highest cast priority. Each ID must reference a Skill in the same project. */
   skillIds: Id[];
+  /** Equipped items (schema v3). Their modifiers stack additively on the base stats. */
+  equipmentIds: Id[];
   notes: string;
+}
+
+/** Flat additive stat modifiers (0 = no change). attackInterval in seconds; critChance in probability points. */
+export interface StatMods {
+  hp: number;
+  attack: number;
+  defense: number;
+  attackInterval: number;
+  critChance: number;
+  critMultiplier: number;
+}
+
+export const STAT_KEYS = ["hp", "attack", "defense", "attackInterval", "critChance", "critMultiplier"] as const satisfies readonly (keyof StatMods)[];
+
+export interface Item {
+  id: Id;
+  name: string;
+  description: string;
+  slot: string;
+  mods: StatMods;
+  /** Price in gold (economy sink), >= 0. */
+  cost: number;
+}
+
+export interface Wave {
+  id: Id;
+  name: string;
+  /** Character IDs; the same character may appear several times (several instances). */
+  enemyIds: Id[];
+  /** Gold awarded for clearing the wave (economy source), >= 0. */
+  reward: number;
+}
+
+/** A hero fights waves in order; HP carries over between waves. */
+export interface Encounter {
+  id: Id;
+  name: string;
+  description: string;
+  heroId: Id;
+  waves: Wave[];
+  /** Fraction of max HP restored after each cleared wave, 0–1. */
+  healBetweenWaves: number;
 }
 
 export type DamageFormula = "subtractive" | "ratio";
@@ -120,6 +164,10 @@ export interface Project {
   balance: BalanceTargets;
   characters: Character[];
   skills: Skill[];
+  /** Schema v3. */
+  items: Item[];
+  /** Schema v3. */
+  encounters: Encounter[];
 }
 
 /** On-disk / export envelope. `schemaVersion` drives migrations. */

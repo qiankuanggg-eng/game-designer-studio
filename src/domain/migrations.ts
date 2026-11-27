@@ -8,6 +8,7 @@ import { fail, ok, type Result } from "./result";
  *        `schemaVersion`; `rules` and `isSample` may be missing.
  *   v1 — `{ schemaVersion: 1, app, project }` envelope.
  *   v2 — adds `project.balance` (balance targets; all unset by default).
+ *   v3 — adds `project.items`, `project.encounters` and `character.equipmentIds`.
  *
  * Migrations operate on untyped JSON and run in order until the document
  * reaches CURRENT_SCHEMA_VERSION. Structural validation happens afterwards in
@@ -17,7 +18,7 @@ import { fail, ok, type Result } from "./result";
  * and add a fixture test in migrations.test.ts. Never edit a shipped migration.
  */
 
-export const CURRENT_SCHEMA_VERSION = 2;
+export const CURRENT_SCHEMA_VERSION = 3;
 
 type Json = Record<string, unknown>;
 
@@ -50,6 +51,20 @@ export const MIGRATIONS: readonly Migration[] = [
       const project = isObject(doc.project) ? { ...doc.project } : doc.project;
       if (isObject(project) && !isObject(project.balance)) project.balance = { winRate: null, maxDrawRate: null, durationS: null, matchups: [] };
       return { ...doc, schemaVersion: 2, project };
+    },
+  },
+  {
+    from: 2,
+    to: 3,
+    description: "Add equipment items, encounters, and per-character equipment lists.",
+    migrate(doc) {
+      if (!isObject(doc.project)) return { ...doc, schemaVersion: 3 };
+      const project: Json = { ...doc.project };
+      if (!Array.isArray(project.items)) project.items = [];
+      if (!Array.isArray(project.encounters)) project.encounters = [];
+      if (Array.isArray(project.characters))
+        project.characters = project.characters.map((c: unknown) => (isObject(c) && !Array.isArray(c.equipmentIds) ? { ...c, equipmentIds: [] } : c));
+      return { ...doc, schemaVersion: 3, project };
     },
   },
 ];

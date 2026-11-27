@@ -11,8 +11,9 @@ const seed = Number(process.argv[3] ?? 20261127);
 const base = createSampleProject();
 for (const formula of ["subtractive", "ratio"] as const) {
   const p = { ...base, rules: { ...base.rules, damageFormula: formula } };
-  const ids = p.characters.map((c) => c.id);
-  const names = p.characters.map((c) => c.name);
+  const roster = p.characters.filter((c) => c.class !== "Enemy"); // duel archetypes only
+  const ids = roster.map((c) => c.id);
+  const names = roster.map((c) => c.name);
   console.log(`\n${formula} — row win % vs column (draw %), ${battles} battles, seed ${seed}`);
   console.log("".padEnd(11) + names.map((n) => n.padStart(16)).join(""));
   for (let i = 0; i < ids.length; i++) {

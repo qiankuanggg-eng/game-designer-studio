@@ -99,6 +99,12 @@ describe("import planning", () => {
     expect([...copy.skills, ...copy.characters].some((x) => oldIds.has(x.id))).toBe(false);
     const newSkillIds = new Set(copy.skills.map((s) => s.id));
     expect(copy.characters.every((c) => c.skillIds.every((s) => newSkillIds.has(s)))).toBe(true);
+    // Encounters and items are remapped too (regression: M4 copy kept old character IDs).
+    const newCharIds = new Set(copy.characters.map((c) => c.id));
+    const enc = copy.encounters[0]!;
+    expect(newCharIds.has(enc.heroId)).toBe(true);
+    expect(enc.waves.flatMap((w) => w.enemyIds).every((id) => newCharIds.has(id))).toBe(true);
+    expect([...copy.items, ...copy.encounters].some((x) => oldIds.has(x.id))).toBe(false);
     // Copy must still be importable.
     expect(parseProjectJson(exportProjectJson(copy)).ok).toBe(true);
   });

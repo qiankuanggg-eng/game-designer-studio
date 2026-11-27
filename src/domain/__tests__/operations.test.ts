@@ -101,6 +101,7 @@ describe("deleting a referenced skill", () => {
   it("lists which characters reference it", () => {
     expect(findSkillReferences(sample, needle)).toEqual([
       { characterId: "sample-char-assassin", characterName: "Assassin", priority: 1 },
+      { characterId: "sample-char-hired-knife", characterName: "Hired Knife", priority: 0 },
     ]);
   });
 
@@ -149,8 +150,11 @@ describe("search / filter / sort", () => {
     expect(queryCharacters(p.characters, { sortKey: "hp", sortDir: "desc" }).map((c) => c.name)).toEqual([
       "Guardian",
       "Swordsman",
+      "Warlord's Bodyguard",
       "Bandit",
       "Assassin",
+      "Hired Knife",
+      "Mountain Thug",
     ]);
     expect(queryCharacters(p.characters, { sortKey: "attackInterval" })[0]!.name).toBe("Assassin");
   });

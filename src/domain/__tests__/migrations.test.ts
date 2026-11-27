@@ -104,7 +104,7 @@ describe("migration v1 → v2 (balance targets)", () => {
   it("adds unset balance targets — no default 50% target is assumed", () => {
     const r = parseProjectDocument(V1_FIXTURE);
     if (!r.ok) throw new Error(r.errors.join("\n"));
-    expect(r.value.schemaVersion).toBe(2);
+    expect(r.value.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
     expect(r.value.project.balance).toEqual({ winRate: null, maxDrawRate: null, durationS: null, matchups: [] });
     expect(r.value.project.characters[0]!.name).toBe("Old Hero");
   });

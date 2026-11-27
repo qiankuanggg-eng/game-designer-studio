@@ -5,6 +5,8 @@ import type { Project, Skill } from "./types";
 export interface ProjectStats {
   characterCount: number;
   skillCount: number;
+  itemCount: number;
+  encounterCount: number;
   unusedSkills: Skill[];
   charactersWithoutSkills: number;
   issueCount: number;
@@ -23,6 +25,8 @@ export function computeProjectStats(project: Project): ProjectStats {
   return {
     characterCount: project.characters.length,
     skillCount: project.skills.length,
+    itemCount: project.items.length,
+    encounterCount: project.encounters.length,
     unusedSkills: project.skills.filter((s) => !used.has(s.id)),
     charactersWithoutSkills: project.characters.filter((c) => c.skillIds.length === 0).length,
     issueCount: issues.length,
