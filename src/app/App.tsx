@@ -5,7 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { CharactersView } from "@/features/characters/CharactersView";
+import { AnalyticsView } from "@/features/analytics/AnalyticsView";
 import { CombatLabView } from "@/features/combat/CombatLabView";
+import { VersionsView } from "@/features/versions/VersionsView";
 import { DashboardView } from "@/features/dashboard/DashboardView";
 import { SettingsView } from "@/features/settings/SettingsView";
 import { SkillsView } from "@/features/skills/SkillsView";
@@ -112,6 +114,10 @@ function ProjectGate({ view }: { view: View }) {
       return <SkillsView />;
     case "combat":
       return <CombatLabView />;
+    case "analytics":
+      return <AnalyticsView />;
+    case "versions":
+      return <VersionsView />;
     case "settings":
       return <SettingsView />;
     default:

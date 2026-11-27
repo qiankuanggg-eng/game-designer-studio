@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createProject } from "../../domain/defaults";
 import { updateRules } from "../../domain/operations";
 import { createSampleProject } from "../../domain/sample";
+import { CURRENT_SCHEMA_VERSION } from "../../domain/migrations";
 import { createMemoryRepository } from "../memoryRepository";
 
 describe("memory repository (reference implementation of ProjectRepository)", () => {
@@ -42,7 +43,7 @@ describe("memory repository (reference implementation of ProjectRepository)", ()
     const { projects, failed } = await repo.listProjects();
     expect(projects.map((p) => p.id)).toEqual(["legacy"]);
     expect(failed.map((f) => f.id)).toEqual(["broken"]);
-    expect((await repo.getProject("legacy"))?.schemaVersion).toBe(1);
+    expect((await repo.getProject("legacy"))?.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
   });
 
   it("keeps recent activity newest-first and capped", async () => {

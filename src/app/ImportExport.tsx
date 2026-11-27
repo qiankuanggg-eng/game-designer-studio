@@ -13,6 +13,7 @@ import {
 import type { Project } from "@/domain/types";
 import type { ImportCheck, ImportMode } from "@/store/appStore";
 import { useAppStore } from "@/store/context";
+import { downloadText } from "@/lib/download";
 import { navigate } from "./router";
 
 /**
@@ -162,12 +163,7 @@ export function ExportButton() {
       onClick={() => {
         const out = exportCurrent();
         if (!out) return;
-        const url = URL.createObjectURL(new Blob([out.text], { type: "application/json" }));
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = out.fileName;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        downloadText(out.fileName, out.text, "application/json");
         toast.success(`Exported ${out.fileName}`);
       }}
     >

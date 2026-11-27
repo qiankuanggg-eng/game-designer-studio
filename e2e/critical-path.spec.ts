@@ -71,7 +71,7 @@ test("keyboard: skip link, nav and row selection work without a mouse", async ({
   await expect(page.getByRole("complementary", { name: "Inspector" }).getByLabel("Name", { exact: true })).toHaveValue("Bandit");
 });
 
-for (const path of ["/#/workspace", "/#/dashboard", "/#/characters/sample-char-assassin", "/#/skills/sample-skill-heartpiercer", "/#/combat", "/#/settings"]) {
+for (const path of ["/#/workspace", "/#/dashboard", "/#/characters/sample-char-assassin", "/#/skills/sample-skill-heartpiercer", "/#/combat", "/#/analytics", "/#/versions", "/#/settings"]) {
   test(`axe: no WCAG A/AA violations on ${path}`, async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Open sample project" }).first().click();
@@ -153,4 +153,61 @@ test("Combat Lab: seeded run is reproducible, replayable, and cancel marks resul
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByText(/Incomplete run — cancelled/)).toBeVisible();
   await expect(page.getByText("incomplete", { exact: false }).first()).toBeVisible();
+});
+
+test("M3: hints use only designer targets; versions diff and A/B on a shared seed; CSV export", async ({ page }) => {
+  const pick = async (label: string, option: string) => {
+    await page.getByLabel(label, { exact: true }).click();
+    await page.getByRole("option", { name: option, exact: true }).click();
+  };
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open sample project" }).first().click();
+  await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
+  await page.goto("/#/combat");
+  await pick("Side A", "Guardian");
+  await pick("Side B", "Assassin");
+  await page.getByLabel("Master seed").fill("2026");
+  await page.getByRole("button", { name: /Run 1,000 battles/ }).click();
+  await expect(page.getByText(/^n = 1,000/)).toBeVisible();
+  await page.getByRole("button", { name: "Open in Analytics" }).click();
+
+  // No target → no judgement.
+  const hints = page.getByRole("complementary", { name: "Balance targets" });
+  await expect(hints.getByText("50% is not assumed to be optimal")).toBeVisible();
+  await page.getByLabel("Min win rate (%)").fill("55");
+  await page.getByLabel("Max win rate (%)").fill("70");
+  await page.getByRole("button", { name: "Save target" }).click();
+  await expect(hints.getByText(/Off target/)).toBeVisible();
+  await expect(hints.getByText(/Based on: Guardian win rate .*matchup target 55\.0%–70\.0%/)).toBeVisible();
+
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "CSV" }).click();
+  expect((await download).suggestedFilename()).toBe("guardian-vs-assassin-seed2026.csv");
+
+  // Save a version, change Guardian, diff + A/B.
+  await page.goto("/#/versions");
+  await page.getByLabel("Label").fill("baseline");
+  await page.getByRole("button", { name: "Save version" }).click();
+  await page.goto("/#/characters/sample-char-guardian");
+  await page.getByRole("complementary", { name: "Inspector" }).getByLabel("Defense", { exact: true }).fill("45");
+  await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved");
+  await page.goto("/#/versions");
+  await expect(page.getByRole("region", { name: "Differences" }).getByText("defense:")).toBeVisible();
+  await pick("Side A", "Guardian");
+  await pick("Side B", "Assassin");
+  await page.getByLabel("Master seed (shared)").fill("2026");
+  await page.getByRole("button", { name: "Run A/B" }).click();
+  const cmp = page.getByRole("region", { name: "Comparison" });
+  await expect(cmp).toBeVisible({ timeout: 30_000 });
+  // Version A reproduces the earlier run exactly (same seed, same inputs).
+  await expect(cmp.getByRole("row", { name: /Guardian win rate/ })).toContainText("100.0%");
+  await expect(cmp.getByText(/difference is likely real/).first()).toBeVisible();
+
+  // Accessibility with real data: tables, charts, hints, diff and comparison.
+  for (const view of ["/#/versions", "/#/analytics", "/#/combat"]) {
+    await page.goto(view);
+    await page.waitForTimeout(400);
+    const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    expect(r.violations.map((v) => `${view} ${v.id}: ${v.nodes[0]?.target.join(" ")} ${v.nodes[0]?.any[0]?.message ?? ""}`)).toEqual([]);
+  }
 });

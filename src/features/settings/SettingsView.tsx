@@ -1,8 +1,8 @@
 import { useId } from "react";
 import { NumberField, TextAreaField, TextField } from "@/components/common/fields";
 import { PageHeader } from "@/components/common/states";
-import type { CombatRules, DamageFormula } from "@/domain/types";
-import { issuesByField, validateRules } from "@/domain/validation";
+import type { CombatRules, DamageFormula, Range } from "@/domain/types";
+import { issuesByField, validateBalance, validateRules } from "@/domain/validation";
 import { cn } from "@/lib/utils";
 import { useAppStore, useProject } from "@/store/context";
 
@@ -39,7 +39,7 @@ export function SettingsView() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <PageHeader title="Project Settings" description="Project details and combat rules. Rules are stored now and used by the Combat Lab (M2)." />
+      <PageHeader title="Project Settings" description="Project details, combat rules used by every simulation, and optional balance targets." />
       <div className="flex max-w-4xl flex-col gap-8 p-6">
         <section aria-labelledby="details-h" className="flex flex-col gap-3">
           <h2 id="details-h" className="text-sm font-semibold">
@@ -113,6 +113,8 @@ export function SettingsView() {
           </div>
         </section>
 
+        <BalanceTargetsSection />
+
         <section aria-labelledby="limits-h" className="flex flex-col gap-3">
           <h2 id="limits-h" className="text-sm font-semibold">
             Battle limits
@@ -125,5 +127,66 @@ export function SettingsView() {
         </section>
       </div>
     </div>
+  );
+}
+
+/** Project-wide balance targets. All optional and unset by default — 50% is never assumed. */
+function BalanceTargetsSection() {
+  const project = useProject();
+  const updateBalance = useAppStore((s) => s.updateBalance);
+  const b = project.balance;
+  const errs = issuesByField(validateBalance(b));
+  const toggle = (label: string, on: boolean, setOn: (v: boolean) => void) => (
+    <label className="flex items-center gap-2 text-sm">
+      <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} className="size-4 accent-[var(--brand)]" />
+      {label}
+    </label>
+  );
+  const pctRange = (r: Range, field: "winRate", onChange: (r: Range) => void) => (
+    <div className="grid grid-cols-2 gap-3 pl-6">
+      <NumberField label="Min (%)" value={Math.round(r.min * 1000) / 10} onCommit={(v) => onChange({ ...r, min: v / 100 })} errors={errs[field] ?? []} />
+      <NumberField label="Max (%)" value={Math.round(r.max * 1000) / 10} onCommit={(v) => onChange({ ...r, max: v / 100 })} />
+    </div>
+  );
+  return (
+    <section aria-labelledby="balance-h" className="flex flex-col gap-3">
+      <h2 id="balance-h" className="text-sm font-semibold">
+        Balance targets
+      </h2>
+      <p className="text-sm text-muted-foreground">
+        Optional. Analytics only gives balance hints against targets you set here or per matchup — nothing is assumed (50% is not treated as optimal, since some
+        matchups are meant to be counters). Matchup-specific targets are set from the Analytics page and override the default.
+      </p>
+      {toggle("Default win-rate target for side A", b.winRate !== null, (on) => void updateBalance({ winRate: on ? { min: 0.45, max: 0.55 } : null }))}
+      {b.winRate && pctRange(b.winRate, "winRate", (winRate) => void updateBalance({ winRate }))}
+      {toggle("Maximum draw rate", b.maxDrawRate !== null, (on) => void updateBalance({ maxDrawRate: on ? 0.05 : null }))}
+      {b.maxDrawRate !== null && (
+        <div className="grid grid-cols-2 gap-3 pl-6">
+          <NumberField label="Max draws (%)" value={Math.round(b.maxDrawRate * 1000) / 10} onCommit={(v) => void updateBalance({ maxDrawRate: v / 100 })} errors={errs.maxDrawRate ?? []} />
+        </div>
+      )}
+      {toggle("Mean battle duration", b.durationS !== null, (on) => void updateBalance({ durationS: on ? { min: 8, max: 30 } : null }))}
+      {b.durationS && (
+        <div className="grid grid-cols-2 gap-3 pl-6">
+          <NumberField label="Min (s)" value={b.durationS.min} onCommit={(v) => void updateBalance({ durationS: { ...b.durationS!, min: v } })} errors={errs.durationS ?? []} suffix="s" />
+          <NumberField label="Max (s)" value={b.durationS.max} onCommit={(v) => void updateBalance({ durationS: { ...b.durationS!, max: v } })} suffix="s" />
+        </div>
+      )}
+      {b.matchups.length > 0 && (
+        <div className="rounded-md border border-border bg-card p-3 text-sm">
+          <p className="mb-1 font-medium">Matchup targets ({b.matchups.length})</p>
+          <ul className="flex flex-col gap-0.5 text-muted-foreground">
+            {b.matchups.map((m) => {
+              const name = (id: string) => project.characters.find((c) => c.id === id)?.name ?? "?";
+              return (
+                <li key={`${m.aId}-${m.bId}`}>
+                  {name(m.aId)} vs {name(m.bId)}: {Math.round(m.winRate.min * 100)}–{Math.round(m.winRate.max * 100)}%{m.note ? ` — ${m.note}` : ""}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </section>
   );
 }

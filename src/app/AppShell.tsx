@@ -44,13 +44,13 @@ const LIVE: NavItem[] = [
   { view: "characters", label: "Characters", icon: Users, needsProject: true },
   { view: "skills", label: "Skills", icon: Sparkles, needsProject: true },
   { view: "combat", label: "Combat Lab", icon: Swords, needsProject: true },
+  { view: "analytics", label: "Analytics", icon: BarChart3, needsProject: true },
+  { view: "versions", label: "Versions", icon: GitBranch, needsProject: true },
   { view: "settings", label: "Project Settings", icon: Settings2, needsProject: true },
 ];
 
 /** Not built yet. Listed (disabled, with milestone) so the roadmap is visible — no fake functionality. */
 const PLANNED: { label: string; icon: LucideIcon; milestone: string; what: string }[] = [
-  { label: "Analytics", icon: BarChart3, milestone: "M3", what: "Win rates with confidence intervals" },
-  { label: "Versions", icon: GitBranch, milestone: "M3", what: "Snapshots and A/B comparison" },
   { label: "Encounters", icon: Waves, milestone: "M4", what: "Multi-enemy waves and difficulty curves" },
   { label: "Equipment", icon: Shield, milestone: "M4", what: "Stat stacking from gear" },
   { label: "Economy", icon: Coins, milestone: "M4", what: "Resource sources and sinks" },

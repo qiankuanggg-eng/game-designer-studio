@@ -42,9 +42,9 @@ export function DashboardView() {
                   <li key={n} className="flex items-start gap-2 py-2">
                     <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
                     <span className="min-w-0">
-                      {i.entity === "rules" ? (
+                      {i.entity === "rules" || i.entity === "balance" ? (
                         <a className="font-medium underline-offset-2 hover:underline" href={routeHref({ view: "settings" })}>
-                          Project rules
+                          {i.entity === "rules" ? "Project rules" : "Balance targets"}
                         </a>
                       ) : (
                         <a
@@ -105,7 +105,7 @@ export function DashboardView() {
               <dt className="text-muted-foreground">Max events</dt>
               <dd className="tabular-nums">{project.rules.maxEvents.toLocaleString()}</dd>
             </dl>
-            <p className="mt-3 text-xs text-muted-foreground">Rules are stored now and used by the Combat Lab in M2.</p>
+            <p className="mt-3 text-xs text-muted-foreground">Used by every simulation in the Combat Lab and Versions A/B tests.</p>
           </Panel>
         </div>
       </div>
