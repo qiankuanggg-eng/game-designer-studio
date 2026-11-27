@@ -81,11 +81,11 @@ function TopBar() {
 
   return (
     <header className="col-span-2 flex items-center gap-3 border-b border-border bg-sidebar px-4">
-      <a href={routeHref({ view: "workspace" })} className="flex items-center gap-2 rounded-md pr-2 font-semibold" aria-label="Game Designer Studio — go to Workspace">
+      <a href={routeHref({ view: "workspace" })} className="flex items-center gap-2 rounded-md pr-2 font-semibold" title="Go to Workspace">
         <span className="grid size-7 place-items-center rounded-md bg-primary text-xs font-bold text-primary-foreground" aria-hidden>
           GD
         </span>
-        <span className="hidden text-sm lg:inline">Game Designer Studio</span>
+        <span className="sr-only text-sm lg:not-sr-only">Game Designer Studio</span>
       </a>
 
       <DropdownMenu>

@@ -190,7 +190,7 @@ function SkillPriority({ character: c, errors }: { character: Character; errors:
           }}
         >
           <SelectTrigger aria-label="Add a skill" className="w-full">
-            <span className="flex items-center gap-1.5 text-muted-foreground">
+            <span className="flex items-center gap-1.5 text-placeholder">
               <Plus className="size-4" aria-hidden />
               <SelectValue placeholder="Add skill…" />
             </span>

@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Game Designer Studio \u2014 Design. Simulate. Balance.",
+  "description": "Game Designer Studio — Design. Simulate. Balance.",
   "engines": {
     "node": ">=22"
   },
@@ -17,6 +17,7 @@
     "e2e": "playwright test"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.63.0",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "26.6.11",
