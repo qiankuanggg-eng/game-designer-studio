@@ -1,5 +1,7 @@
 # Game Designer Studio
 
+Developed and maintained by @qiankuanggg-eng.
+
 [![Deploy to GitHub Pages](https://github.com/qiankuanggg-eng/game-designer-studio/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/qiankuanggg-eng/game-designer-studio/actions/workflows/deploy-pages.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **Live demo:** https://qiankuanggg-eng.github.io/game-designer-studio/ — runs entirely in your browser; open the Workspace and choose **Open sample project**.
