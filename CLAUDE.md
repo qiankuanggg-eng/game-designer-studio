@@ -45,7 +45,8 @@ docs/             ROADMAP (decisions, verification log), PRODUCT_SPEC, DESIGN_SY
 - Operations never mutate input; they return a new `Project` with `updatedAt` bumped, or a `Result` error.
 - **Two validation tiers:** `schema.ts` blocks import on structural errors; `validation.ts` reports value issues without blocking saves (designers may be mid-edit).
 - Deleting a referenced skill requires an explicit `{ removeReferences: true }` — the UI passes it only after the user confirms.
-- New effect kinds = new member of the `Effect` union + a `case` in `validateEffect` and `parseEffect` (the `never` guard enforces this). No migration needed for additive kinds.
+- New effect kinds = new member of the `Effect` union + cases in `validateEffect`, `parseEffect`, `toEngineSkill`, the battle loop and the Skill inspector (the `never` guards point at them), plus an `ENGINE_VERSION` bump. No migration needed for additive kinds.
+- Every project edit goes through the store's `mutate(fn, { label, key? })`: the label feeds Undo/Redo, and the key coalesces typing in one field.
 - Changing the persisted shape = bump `CURRENT_SCHEMA_VERSION`, append a migration, add a fixture test. Never edit a shipped migration.
 - Changing battle rules in a way that can change results = bump `ENGINE_VERSION`, update docs/COMBAT_ENGINE.md, add a test.
 - Every displayed rate carries n and a Wilson interval; hints compare only against designer-set targets.

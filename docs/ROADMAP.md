@@ -10,16 +10,18 @@ Status legend: ✅ done & verified · 🟡 partial / prepared · ⏳ not started
 | M2 Combat Lab | ✅ | Team engine + Worker; 29 engine/job tests; Combat Lab e2e (seed reproducibility, replay, cancel → incomplete) |
 | M3 Analytics & Versions | ✅ | Wilson CI, hints, snapshots, diff, same-seed A/B, CSV/JSON; schema v2; e2e incl. axe with data |
 | M4 Encounters → Equipment → Economy | ✅ | Schema v3; encounter engine; difficulty curve; effective stats; runs-to-afford; e2e incl. axe with data |
-| M5 Portfolio | 🟡 | README, real case study, screenshots, 45 s demo recording, Unity export preview. **Not published** (needs approval). |
+| M5 Portfolio | ✅ | README, full case study (problem → fix → verify), screenshots, captioned 57 s demo, Unity export preview, public GitHub repo. Hosted demo not set up yet. |
+| Post-M5 | ✅ | Engine 1.1 (true damage, armor break), Hired Knife decoupled, undo/redo, diff display fix |
 
-## Verification log (run in the build sandbox, 2026-11-27)
+## Verification log (run in the build sandbox, 2026-11-28)
 
 | Command | Result |
 |---|---|
 | `npm run typecheck` (`tsc -b`, strict + noUncheckedIndexedAccess + exactOptionalPropertyTypes) | 0 errors |
-| `npm test` (Vitest 5) | 15 files, **134 passed**, 0 failed |
-| `npm run build` | OK. Initial JS 464 kB (148 kB gzip); largest lazy chunk 424 kB (Recharts + results); no Vite size warning |
-| `npm run e2e` (Playwright 1.63, Chromium 158) | **15 passed** (critical path, referenced delete, keyboard, import/export, Combat Lab, M3, M4, axe on 11 routes, default and data-filled states) |
+| `npm test` (Vitest 5) | 16 files, **148 passed**, 0 failed |
+| `npm run build` | OK. Initial JS 469 kB (149 kB gzip); largest lazy chunk 424 kB (Recharts + results); no Vite size warning |
+| `npm run e2e` (Playwright 1.63, Chromium 158) | **16 passed** (critical path, referenced delete, keyboard, import/export, Combat Lab, M3, M4, undo/redo, axe on 11 routes, default and data-filled states) |
+| Engine 1.1 compatibility | Full sample matrix and encounter reports **byte-identical** to 1.0.0 (diffed); pinned by a test |
 | Sub-path static hosting check | `dist/` served from `/gds/`: sample, 1,000-battle run (Worker), no console errors |
 | Performance | 10,000 duel battles in 0.86 s in the browser; 1,000 encounter runs in 0.34 s; 240,000 battles in about 7.3 s in Node |
 
@@ -61,16 +63,16 @@ Not verified: manual screen-reader pass (NVDA/VoiceOver); browsers other than Ch
 1. **Encounters**: hero vs consecutive waves; HP carries over; heal between waves; a loss or draw ends the run; per-wave clear-given-reached and survival with Wilson intervals; run replay wave by wave.
 2. **Equipment**: items with flat stacking modifiers; equip/unequip in the inspector; effective stats shown and used by every simulation; invalid gear refused.
 3. **Economy**: wave rewards (sources) vs item costs (sinks); expected gold per wave; expected runs to afford; share of single runs that afford an item.
-- Effect types: still `damage` only. The union is ready, and the case study names the next one worth adding (armor-break / true damage).
+- Effect types: `damage`, plus `trueDamage` and `armorBreak` since engine 1.1 (added after the case study showed they were needed).
 
 ## M5 — Portfolio 🟡
 
 - ✅ README with screenshots, quick start and architecture.
 - ✅ Real case study ([CASE_STUDY.md](CASE_STUDY.md)) from `scripts/case-study.ts` (raw output committed).
 - ✅ Screenshots: `docs/screenshots/m1/` (M1 record), `docs/screenshots/final/` (14 views incl. tablet).
-- ✅ Demo recording `docs/media/demo-walkthrough.mp4` (45 s, silent, real app).
+- ✅ Demo recording `docs/media/demo-walkthrough.mp4` (57 s, real app, burned-in English captions; EN/ZH `.vtt` files). No voice narration: there's no TTS in the build environment, and captions read better than a robotic voice.
 - ✅ Unity export preview (D-35).
-- ⏳ Public repo + hosted demo: prepared in [RELEASE.md](RELEASE.md), **waiting for approval**. License not chosen.
+- ✅ Public repo github.com/qiankuanggg-eng/game-designer-studio (owner-approved 2026-11-28). ⏳ Hosted demo (GitHub Pages) not set up. License not chosen.
 - ⏳ Optional collaboration (D-36).
 
 ---
@@ -147,23 +149,27 @@ The cheapest item is by far the strongest answer to the boss: an economy and bal
 | D-34 | Build uses `base: "./"` + hash routing. Tested from a sub-path (`/gds/`), including the Worker. | Any static host (e.g. GitHub Pages) works without configuration. |
 | D-35 | Unity export (V3 preview): JsonUtility-shaped JSON + C# classes. Tests check the JsonUtility constraints and that every exported field exists in the C# file. **The C# was not compiled** (no C# toolchain in the build environment). | Delivered as a preview; honest about what's verified. |
 | D-36 | Collaboration (V3, optional) **not implemented**. | It needs a server/accounts, which conflicts with the first-version constraints; needs an explicit owner decision. |
-| D-37 | Publishing (public repo, hosted demo) **not done**; prepared in docs/RELEASE.md. No license chosen. | Project rule: public release requires owner approval. |
+| D-37 | Public GitHub repo created by the owner and pushed (owner instruction, 2026-11-28). Hosted demo not set up. No license: public to read, all rights reserved until one is chosen. | Owner approved publishing; a license is a legal choice left to the owner. |
+| D-38 | **Engine 1.1**: `trueDamage` (ignores defense, floor 1) and `armorBreak` (flat DEF reduction for a duration, applied end of tick, refresh-not-stack per skill, different skills add, DEF ≥ 0). Crits multiply damage only. | The case study showed the subtractive cliff can't be tuned away with existing levers; damage-only results are unchanged (pinned). |
+| D-39 | Hired Knife got its own skill (Back-Alley Needle, identical numbers). | Shared content silently coupled Assassin tuning to encounter difficulty (case study §3); results verified identical. |
+| D-40 | The sample still ships in the case study's "problem" state; the fix is documented and test-pinned rather than applied. | Lets anyone replay the investigation in the app. |
+| D-41 | Undo/redo: whole-project history in the store (100 steps), labelled steps, same-field edits within 1 s coalesce, cleared on project switch, not persisted across reloads. Shortcuts are ignored inside text fields (native text undo). Runs and snapshots are separate records, not part of undo. | Simple and correct with immutable project updates; avoids fighting the browser's text undo. |
 
 ## Known issues / limits
 
 - Manual screen-reader testing not done; axe covers automated WCAG A/AA checks on the scanned views (default and data-filled states; open dialogs only partly).
 - Tested only in Chromium.
 - Below ~1024 px wide, tables scroll horizontally; phones are out of scope.
-- No undo/redo; destructive actions are confirmed instead.
+- Undo history is not kept across page reloads.
 - One simulation at a time. Navigating away keeps it running, but its progress shows only on Combat Lab / Encounters / Versions.
 - "Open sample project" followed by immediate navigation sends you to the Dashboard when opening finishes.
 - Encounter target selection is "first living enemy"; there is no AoE or targeting AI yet.
-- Unity C# classes are untested in Unity (D-35). The demo video has no narration.
+- Unity C# classes are untested in Unity (D-35). The demo video has captions but no voice narration.
 - Storage is per browser profile; clearing site data deletes projects — export JSON to back up.
 
 ## TODO
 
-- [ ] Owner decisions: license, publish (RELEASE.md), D-10 value rules, D-16 colours.
-- [ ] Engine 1.1: an armor-break or true-damage effect type (motivated by the case study); give the Hired Knife its own skill to decouple encounter tuning.
+- [ ] Owner decisions: license, hosted demo (RELEASE.md), D-10 value rules, D-16 colours.
+- [ ] More effect types as needed (DoT, buffs, dodge, neili resource).
 - [ ] Manual NVDA/VoiceOver pass; Firefox/Safari checks.
 - [ ] Verify GdsData.cs in Unity.

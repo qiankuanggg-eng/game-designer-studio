@@ -10,7 +10,8 @@
 
 | Area | What you can do |
 |---|---|
-| **Data** | Characters, skills (effects as a discriminated union), items, encounters. Inline validation, search, filter, sort, duplicate. Deleting something that is referenced shows exactly what uses it and asks first. |
+| **Data** | Characters, skills, items, encounters. Inline validation, search, filter, sort, duplicate. Deleting something that is referenced shows exactly what uses it and asks first. **Undo / redo** for every edit (Ctrl/⌘+Z, Ctrl/⌘+Shift+Z). |
+| **Effects** | `damage`, `trueDamage` (ignores defense), `armorBreak` (temporarily lowers defense). Effects are a discriminated union, so new kinds don't need data migrations. |
 | **Combat Lab** | 1v1 batches of 100 / 1,000 / 10,000 battles in a Web Worker, with progress and cancel. A cancelled run is clearly labelled *incomplete*. A master seed makes every run reproducible, and any single battle can be replayed with its full event log. |
 | **Rules** | Per project: *subtractive* `max(1, ATK×m − DEF)` or *ratio* `max(1, ATK×m×K/(K+DEF))`, plus battle-time and event caps. The engine rules are documented in [COMBAT_ENGINE.md](docs/COMBAT_ENGINE.md). |
 | **Analytics** | Win and draw rates (denominator = completed battles) with **Wilson 95% intervals**, duration and damage distributions, and DPS. Balance hints compare only against **targets you set** (50% is never assumed) and name the evidence they're based on. CSV / JSON export. |
@@ -21,11 +22,16 @@
 
 ## Case study
 
-[**Guardian beats Assassin too hard → tune → A/B verify**](docs/CASE_STUDY.md). Two one-number fixes both hit the 55–70% target (59.9% and 60.7%), and both break other matchups: one flips Swordsman vs Guardian from 0% to 100%, the other makes the encounter unbeatable through a shared skill. The case study walks through the numbers, the cliff behind them, and what to try next. Every number is reproducible with `npx tsx scripts/case-study.ts`.
+[**Guardian beats Assassin too hard → problem, fix, verify**](docs/CASE_STUDY.md).
+
+1. The obvious one-number fixes (lower defense, raise a multiplier) hit the 55–70% target, but each broke another matchup or the encounter, and both sit on a cliff.
+2. Engine 1.1 added true damage. Splitting the Assassin's skills into 0.7× normal plus the rest as true damage brings Guardian vs Assassin from **100% to 68.6% [67.7–69.5%]**, with **exactly identical** results in every other designed matchup and the encounter. The A/B runs on the same seed.
+
+Every number is reproducible with `npx tsx scripts/case-study.ts`.
 
 ## Demo
 
-[`docs/media/demo-walkthrough.mp4`](docs/media/demo-walkthrough.mp4) is a 45-second screen recording of the real app: sample project → Combat Lab (10,000 battles) → Analytics target and hint → Versions A/B → Encounters → Economy. No narration.
+[`docs/media/demo-walkthrough.mp4`](docs/media/demo-walkthrough.mp4) is a 57-second screen recording of the real app with burned-in English captions: the problem → a matchup target → saving a version → the true-damage fix → undo/redo → same-seed A/B → Analytics "On target" → Encounters → Economy. Caption files: [English](docs/media/demo-walkthrough.en.vtt) · [中文](docs/media/demo-walkthrough.zh.vtt).
 
 | | |
 |---|---|
@@ -81,6 +87,6 @@ React 19 · TypeScript 7 (strict) · Vite 8 · Tailwind CSS 4 · shadcn/ui (Radi
 
 ## Status
 
-Milestones M1–M4 are implemented and tested. M5 materials (README, case study, screenshots, demo recording, Unity export preview) are prepared. **Nothing has been published**: no public repository and no hosted demo yet. See [docs/RELEASE.md](docs/RELEASE.md).
+Milestones M1–M5 are implemented and tested, including engine 1.1 (true damage / armor break) and undo/redo. The source is public at **github.com/qiankuanggg-eng/game-designer-studio**. A hosted demo isn't set up yet (see [docs/RELEASE.md](docs/RELEASE.md)).
 
-No license has been chosen yet. Until one is added, all rights are reserved by the author.
+No license has been chosen yet. The code is public to read, but until a license is added all rights are reserved by the author.
