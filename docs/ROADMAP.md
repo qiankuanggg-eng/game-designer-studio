@@ -72,7 +72,7 @@ Not verified: manual screen-reader pass (NVDA/VoiceOver); browsers other than Ch
 - ✅ Screenshots: `docs/screenshots/m1/` (M1 record), `docs/screenshots/final/` (14 views incl. tablet).
 - ✅ Demo recording `docs/media/demo-walkthrough.mp4` (57 s, real app, burned-in English captions; EN/ZH `.vtt` files). No voice narration: there's no TTS in the build environment, and captions read better than a robotic voice.
 - ✅ Unity export preview (D-35).
-- ✅ Public repo github.com/qiankuanggg-eng/game-designer-studio (owner-approved 2026-11-28). ⏳ Hosted demo (GitHub Pages) not set up. License not chosen.
+- ✅ Public repo github.com/qiankuanggg-eng/game-designer-studio (owner-approved 2026-11-28), MIT license, GitHub Pages workflow (live at qiankuanggg-eng.github.io/game-designer-studio once Pages is enabled).
 - ⏳ Optional collaboration (D-36).
 
 ---
@@ -149,7 +149,7 @@ The cheapest item is by far the strongest answer to the boss: an economy and bal
 | D-34 | Build uses `base: "./"` + hash routing. Tested from a sub-path (`/gds/`), including the Worker. | Any static host (e.g. GitHub Pages) works without configuration. |
 | D-35 | Unity export (V3 preview): JsonUtility-shaped JSON + C# classes. Tests check the JsonUtility constraints and that every exported field exists in the C# file. **The C# was not compiled** (no C# toolchain in the build environment). | Delivered as a preview; honest about what's verified. |
 | D-36 | Collaboration (V3, optional) **not implemented**. | It needs a server/accounts, which conflicts with the first-version constraints; needs an explicit owner decision. |
-| D-37 | Public GitHub repo created by the owner and pushed (owner instruction, 2026-11-28). Hosted demo not set up. No license: public to read, all rights reserved until one is chosen. | Owner approved publishing; a license is a legal choice left to the owner. |
+| D-37 | Public GitHub repo created by the owner and pushed (owner instruction, 2026-11-28). **MIT license** (owner's choice). GitHub Pages deployed via Actions on every push to `main` (tests + build gate the deploy). | Owner approved publishing and chose the license. |
 | D-38 | **Engine 1.1**: `trueDamage` (ignores defense, floor 1) and `armorBreak` (flat DEF reduction for a duration, applied end of tick, refresh-not-stack per skill, different skills add, DEF ≥ 0). Crits multiply damage only. | The case study showed the subtractive cliff can't be tuned away with existing levers; damage-only results are unchanged (pinned). |
 | D-39 | Hired Knife got its own skill (Back-Alley Needle, identical numbers). | Shared content silently coupled Assassin tuning to encounter difficulty (case study §3); results verified identical. |
 | D-40 | The sample still ships in the case study's "problem" state; the fix is documented and test-pinned rather than applied. | Lets anyone replay the investigation in the app. |
@@ -169,7 +169,7 @@ The cheapest item is by far the strongest answer to the boss: an economy and bal
 
 ## TODO
 
-- [ ] Owner decisions: license, hosted demo (RELEASE.md), D-10 value rules, D-16 colours.
+- [ ] Owner decisions: D-10 value rules, D-16 colours.
 - [ ] More effect types as needed (DoT, buffs, dodge, neili resource).
 - [ ] Manual NVDA/VoiceOver pass; Firefox/Safari checks.
 - [ ] Verify GdsData.cs in Unity.

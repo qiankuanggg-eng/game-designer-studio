@@ -1,12 +1,14 @@
 # Release checklist
 
-**Status (2026-11-28):** the owner approved a public repository; the code is pushed to github.com/qiankuanggg-eng/game-designer-studio. **The hosted demo and the license are still open.**
+**Status (2026-11-28):** public repo pushed; MIT license added; GitHub Pages deployment configured (`.github/workflows/deploy-pages.yml`). The live URL works once Pages is enabled in the repository settings (see below).
 
 ## Decisions needed first
 
-- [ ] **License**: none chosen yet, so all rights are reserved. Options: MIT, Apache-2.0, or keep it proprietary.
+- [x] **License**: MIT.
 - [x] **Repository**: public, `qiankuanggg-eng/game-designer-studio`.
-- [ ] **Demo hosting**: GitHub Pages, Netlify or Vercel (all have free static tiers; check the current terms yourself).
+- [x] **Demo hosting**: GitHub Pages, deployed by GitHub Actions on every push to `main`.
+
+**One-time step (repository owner):** Settings → Pages → Build and deployment → Source: **GitHub Actions**. Then re-run the latest "Deploy to GitHub Pages" workflow (Actions tab → the run → Re-run all jobs), or push any commit.
 - [ ] **Author name** to show in the README and on the demo.
 
 ## Steps once approved

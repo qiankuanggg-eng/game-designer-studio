@@ -1,5 +1,9 @@
 # Game Designer Studio
 
+[![Deploy to GitHub Pages](https://github.com/qiankuanggg-eng/game-designer-studio/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/qiankuanggg-eng/game-designer-studio/actions/workflows/deploy-pages.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+**Live demo:** https://qiankuanggg-eng.github.io/game-designer-studio/ — runs entirely in your browser; open the Workspace and choose **Open sample project**.
+
 **Design. Simulate. Balance.** A local-first workbench for game numeric design and combat balancing. You define characters, skills, gear and encounters, run thousands of seeded simulations, and see what changed, with confidence intervals and an explanation for every hint.
 
 ![Dashboard](docs/screenshots/final/02-dashboard.png)
@@ -87,6 +91,8 @@ React 19 · TypeScript 7 (strict) · Vite 8 · Tailwind CSS 4 · shadcn/ui (Radi
 
 ## Status
 
-Milestones M1–M5 are implemented and tested, including engine 1.1 (true damage / armor break) and undo/redo. The source is public at **github.com/qiankuanggg-eng/game-designer-studio**. A hosted demo isn't set up yet (see [docs/RELEASE.md](docs/RELEASE.md)).
+Milestones M1–M5 are implemented and tested, including engine 1.1 (true damage / armor break) and undo/redo. Every push to `main` runs the unit tests and the build in GitHub Actions and redeploys the live demo.
 
-No license has been chosen yet. The code is public to read, but until a license is added all rights are reserved by the author.
+## License
+
+[MIT](LICENSE) © 2026 Qiankuan Gu
