@@ -101,7 +101,6 @@ describe("deleting a referenced skill", () => {
   it("lists which characters reference it", () => {
     expect(findSkillReferences(sample, needle)).toEqual([
       { characterId: "sample-char-assassin", characterName: "Assassin", priority: 1 },
-      { characterId: "sample-char-hired-knife", characterName: "Hired Knife", priority: 0 },
     ]);
   });
 
@@ -162,7 +161,7 @@ describe("search / filter / sort", () => {
   it("filters skills by usage and sorts by multiplier", () => {
     const withOrphan = unwrap(addSkill(p, createSkill({ name: "Orphan", effects: [{ type: "damage", multiplier: 9 }] })));
     expect(querySkills(withOrphan, { usage: "unused" }).map((s) => s.name)).toEqual(["Orphan"]);
-    expect(querySkills(withOrphan, { usage: "used" })).toHaveLength(5);
+    expect(querySkills(withOrphan, { usage: "used" })).toHaveLength(6);
     expect(querySkills(withOrphan, { sortKey: "multiplier", sortDir: "desc" })[0]!.name).toBe("Orphan");
   });
 });

@@ -42,6 +42,14 @@ const skills: Skill[] = [
     effects: [{ type: "damage", multiplier: 1.4 }],
   },
   {
+    id: "sample-skill-back-alley-needle",
+    name: "Back-Alley Needle",
+    description: "The Hired Knife's cheap copy of the Shadow Needle. Kept as its own skill so tuning the Assassin never changes encounter difficulty.",
+    cooldown: 3,
+    canCrit: true,
+    effects: [{ type: "damage", multiplier: 1.4 }],
+  },
+  {
     id: "sample-skill-heartpiercer",
     name: "Heartpiercer",
     description: "A single lunge at a vital point.",
@@ -146,7 +154,7 @@ const characters: Character[] = [
     attackInterval: 0.8,
     critChance: 0.3,
     critMultiplier: 1.8,
-    skillIds: ["sample-skill-shadow-needle"],
+    skillIds: ["sample-skill-back-alley-needle"],
     equipmentIds: [],
     notes: "Encounter enemy. A cheaper assassin: fast crits, low HP.",
   },

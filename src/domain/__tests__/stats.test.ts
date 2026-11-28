@@ -7,7 +7,7 @@ describe("computeProjectStats", () => {
   it("derives counts from the sample project", () => {
     const s = computeProjectStats(createSampleProject());
     expect(s.characterCount).toBe(7);
-    expect(s.skillCount).toBe(5);
+    expect(s.skillCount).toBe(6);
     expect(s.unusedSkills).toEqual([]);
     expect(s.issueCount).toBe(0);
     expect(s.charactersWithoutSkills).toBe(1); // Mountain Thug only basic-attacks
