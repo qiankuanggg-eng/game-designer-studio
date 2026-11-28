@@ -5,7 +5,7 @@ UI language: **English**. Status reports to the product owner: **Chinese**.
 
 ## Hard boundaries
 - No login, no server, no telemetry, no personal data collection, no paid services.
-- Never modify files outside this repo; never push to a remote. Small, feature-sized local commits.
+- Never modify files outside this repo. Small, feature-sized commits. The public repo is github.com/qiankuanggg-eng/game-designer-studio (owner-approved 2026-11-28); push only when the product owner asks — never on your own initiative.
 - Ask the product owner before anything involving payment, public release, destructive operations, or private data.
 - Never fabricate metrics, test results, user research, asset licenses or release status. If a command was not run, say so.
 - Every visible control must work. Unbuilt modules show as **Planned** (disabled + explanation), never as fake UI.
