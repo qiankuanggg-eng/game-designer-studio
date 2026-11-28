@@ -6,6 +6,8 @@ import {
   GitBranch,
   LayoutDashboard,
   Play,
+  Redo2,
+  Undo2,
   Settings2,
   Shield,
   Sparkles,
@@ -26,6 +28,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 import { useAppStore } from "@/store/context";
 import { ExportButton, ImportButton } from "./ImportExport";
 import { navigate, routeHref, type View } from "./router";
@@ -118,6 +121,7 @@ function TopBar() {
       )}
 
       <div className="ml-auto flex items-center gap-2">
+        <UndoRedo />
         <SaveStatus />
         <div className="mx-1 h-6 w-px bg-border" aria-hidden />
         <ImportButton />
@@ -172,5 +176,55 @@ function Sidebar({ view }: { view: View }) {
       {!hasProject && <p className="px-2.5 text-xs text-muted-foreground">Open or create a project in the Workspace to edit it.</p>}
 
     </nav>
+  );
+}
+
+const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+const MOD = isMac ? "⌘" : "Ctrl+";
+
+export function runUndo(undo: () => string | null) {
+  const label = undo();
+  if (label) toast(`Undid: ${label}`);
+}
+export function runRedo(redo: () => string | null) {
+  const label = redo();
+  if (label) toast(`Redid: ${label}`);
+}
+
+function UndoRedo() {
+  const hasProject = useAppStore((s) => s.current !== null);
+  const past = useAppStore((s) => s.history.past);
+  const future = useAppStore((s) => s.history.future);
+  const { undo, redo } = useAppStore((s) => s);
+  if (!hasProject) return null;
+  const u = past.at(-1)?.label;
+  const r = future.at(-1)?.label;
+  return (
+    <div className="flex items-center" role="group" aria-label="History">
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        disabled={!u}
+        onClick={() => runUndo(undo)}
+        aria-label={u ? `Undo: ${u}` : "Undo (nothing to undo)"}
+        aria-keyshortcuts={isMac ? "Meta+Z" : "Control+Z"}
+        title={u ? `Undo: ${u} (${MOD}Z)` : "Nothing to undo"}
+        data-testid="undo"
+      >
+        <Undo2 aria-hidden />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        disabled={!r}
+        onClick={() => runRedo(redo)}
+        aria-label={r ? `Redo: ${r}` : "Redo (nothing to redo)"}
+        aria-keyshortcuts={isMac ? "Meta+Shift+Z" : "Control+Shift+Z Control+Y"}
+        title={r ? `Redo: ${r} (${MOD}${isMac ? "⇧Z" : "Shift+Z"})` : "Nothing to redo"}
+        data-testid="redo"
+      >
+        <Redo2 aria-hidden />
+      </Button>
+    </div>
   );
 }

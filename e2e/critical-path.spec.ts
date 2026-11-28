@@ -260,3 +260,32 @@ test("M4: equip gear, run an encounter, read the difficulty curve and economy; d
     expect(r.violations.map((v) => `${view} ${v.id}: ${v.nodes[0]?.target.join(" ")} ${v.nodes[0]?.any[0]?.message ?? ""}`)).toEqual([]);
   }
 });
+
+test("undo / redo: keyboard and buttons restore a deleted character with its data, and persist", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open sample project" }).first().click();
+  await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
+  await page.goto("/#/characters/sample-char-bandit");
+  await expect(page.getByTestId("undo")).toBeDisabled();
+  await page.getByRole("button", { name: "Delete Bandit" }).click();
+  await page.getByRole("button", { name: "Delete character" }).click();
+  await expect(page.getByRole("button", { name: "Select Bandit" })).toHaveCount(0);
+  await expect(page.getByTestId("undo")).toHaveAccessibleName("Undo: Delete character “Bandit”");
+
+  // Keyboard undo (focus outside text fields).
+  await page.getByRole("heading", { name: "Characters", exact: true }).click();
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("button", { name: "Select Bandit" })).toBeVisible();
+  await expect(page.getByText("Undid: Delete character “Bandit”")).toBeVisible();
+
+  // Redo via button, then undo again and confirm it survives a reload.
+  await page.getByTestId("redo").click();
+  await expect(page.getByRole("button", { name: "Select Bandit" })).toHaveCount(0);
+  await page.getByTestId("undo").click();
+  await expect(page.getByRole("button", { name: "Select Bandit" })).toBeVisible();
+  await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Select Bandit" })).toBeVisible();
+  // History itself is not persisted across reloads (documented).
+  await expect(page.getByTestId("undo")).toBeDisabled();
+});

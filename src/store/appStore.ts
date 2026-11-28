@@ -45,9 +45,23 @@ export interface AppState {
   runs: SimulationRun[];
   /** Immutable version snapshots of the open project, newest first. */
   snapshots: VersionSnapshot[];
+  /** Undo/redo history for the open project (newest last). */
+  history: { past: HistoryEntry[]; future: HistoryEntry[] };
   /** The simulation currently running, if any (one at a time). */
   activeJob: { label: string; completed: number; requested: number; cancelling: boolean } | null;
 }
+
+export interface HistoryEntry {
+  project: Project;
+  /** What the step did, e.g. "Delete character “Bandit”" (shown on the Undo/Redo buttons). */
+  label: string;
+  /** Edits with the same key within COALESCE_MS merge into one step (typing in a field). */
+  key?: string;
+  at: number;
+}
+
+export const HISTORY_LIMIT = 100;
+export const COALESCE_MS = 1000;
 
 export interface DuelRequest {
   aId: Id;
@@ -90,6 +104,10 @@ export interface AppActions {
 
   flushSave(): Promise<void>;
   retrySave(): Promise<void>;
+
+  /** Undo / redo project edits. Returns the label of the step undone/redone, or null if none. */
+  undo(): string | null;
+  redo(): string | null;
 
   /** Validates and starts a 1v1 batch. Resolves with the stored run (complete or flagged incomplete). */
   startDuel(req: DuelRequest): Result<Promise<DuelRun>>;
@@ -153,16 +171,28 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
     };
 
     /** Applies a pure operation to the open project, then schedules autosave. */
-    const mutate = <T = void>(fn: (p: Project) => Result<{ project: Project; value: T }>): Result<T> => {
+    const mutate = <T = void>(fn: (p: Project) => Result<{ project: Project; value: T }>, meta: { label: string; key?: string }): Result<T> => {
       const cur = get().current;
       if (!cur) return fail("No project is open.");
       const r = fn(cur);
       if (!r.ok) return r;
-      set({ current: r.value.project });
+      const now = Date.now();
+      const { past } = get().history;
+      const top = past.at(-1);
+      // Coalesce rapid edits to the same field into one undo step; keep the oldest "before" state.
+      const merge = meta.key !== undefined && top?.key === meta.key && now - top.at < COALESCE_MS;
+      const nextPast = merge ? [...past.slice(0, -1), { ...top, at: now }] : [...past, { project: cur, label: meta.label, ...(meta.key !== undefined ? { key: meta.key } : {}), at: now }];
+      set({ current: r.value.project, history: { past: nextPast.slice(-HISTORY_LIMIT), future: [] } });
       upsertSummary(r.value.project);
       saver.schedule(r.value.project);
       return ok(r.value.value);
     };
+    const clearHistory = () => set({ history: { past: [], future: [] } });
+    const nm = (kind: "characters" | "skills" | "items" | "encounters", id: Id) => {
+      const list = (get().current?.[kind] ?? []) as { id: Id; name: string }[];
+      return `“${list.find((x) => x.id === id)?.name || "Unnamed"}”`;
+    };
+    const fields = (patch: object) => Object.keys(patch).sort().join(",");
     const simple = (r: Result<Project>): Result<{ project: Project; value: void }> =>
       r.ok ? ok({ project: r.value, value: undefined }) : r;
 
@@ -199,6 +229,7 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
       save: { status: "saved" },
       runs: [],
       snapshots: [],
+      history: { past: [], future: [] },
       activeJob: null,
 
       init() {
@@ -224,7 +255,7 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
           const doc = await repo.getProject(id);
           if (!doc) return fail("This project no longer exists.");
           const [runs, snapshots] = await Promise.all([repo.listRuns(id), repo.listSnapshots(id)]);
-          set({ current: doc.project, save: { status: "saved" }, runs, snapshots });
+          set({ current: doc.project, save: { status: "saved" }, runs, snapshots, history: { past: [], future: [] } });
           last.set(id);
           await log("projectOpened", doc.project);
           return ok(doc.project);
@@ -238,6 +269,7 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
       async closeProject() {
         await saver.flush();
         set({ current: null, runs: [], snapshots: [] });
+        clearHistory();
         last.set(null);
       },
 
@@ -255,7 +287,10 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
         if (isOpen) await saver.cancel();
         const p = createSampleProject();
         await persistNow(p);
-        if (isOpen) set({ current: p, save: { status: "saved", lastSavedAt: nowIso() } });
+        if (isOpen) {
+          set({ current: p, save: { status: "saved", lastSavedAt: nowIso() } });
+          clearHistory();
+        }
         await log("sampleReset", p);
       },
 
@@ -264,7 +299,7 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
         if (!name) return fail("Name is required.");
         const meta = { name, ...(patch.description !== undefined ? { description: patch.description } : {}) };
         if (get().current?.id === id) {
-          const r = mutate((p) => ok({ project: ops.updateProjectMeta(p, meta), value: undefined }));
+          const r = mutate((p) => ok({ project: ops.updateProjectMeta(p, meta), value: undefined }), { label: "Rename project" });
           if (!r.ok) return r;
           await saver.flush();
         } else {
@@ -281,6 +316,7 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
         if (get().current?.id === id) {
           await saver.cancel();
           set({ current: null, save: { status: "saved" }, runs: [], snapshots: [] });
+          clearHistory();
           last.set(null);
         }
         await repo.deleteProject(id);
@@ -290,38 +326,50 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
 
       addCharacter(overrides = {}) {
         const c = createCharacter(overrides);
-        return mutate((p) => {
-          const r = ops.addCharacter(p, c);
-          return r.ok ? ok({ project: r.value, value: c.id }) : r;
-        });
+        return mutate(
+          (p) => {
+            const r = ops.addCharacter(p, c);
+            return r.ok ? ok({ project: r.value, value: c.id }) : r;
+          },
+          { label: `Add character “${c.name}”` },
+        );
       },
-      updateCharacter: (id, patch) => mutate((p) => simple(ops.updateCharacter(p, id, patch))),
+      updateCharacter: (id, patch) => mutate((p) => simple(ops.updateCharacter(p, id, patch)), { label: `Edit ${nm("characters", id)} (${fields(patch)})`, key: `char:${id}:${fields(patch)}` }),
       duplicateCharacter: (id) =>
-        mutate((p) => {
-          const r = ops.duplicateCharacter(p, id);
-          return r.ok ? ok({ project: r.value.project, value: r.value.newId }) : r;
-        }),
-      deleteCharacter: (id) => mutate((p) => simple(ops.deleteCharacter(p, id))),
+        mutate(
+          (p) => {
+            const r = ops.duplicateCharacter(p, id);
+            return r.ok ? ok({ project: r.value.project, value: r.value.newId }) : r;
+          },
+          { label: `Duplicate character ${nm("characters", id)}` },
+        ),
+      deleteCharacter: (id) => mutate((p) => simple(ops.deleteCharacter(p, id)), { label: `Delete character ${nm("characters", id)}` }),
 
       addSkill(overrides = {}) {
         const s = createSkill(overrides);
-        return mutate((p) => {
-          const r = ops.addSkill(p, s);
-          return r.ok ? ok({ project: r.value, value: s.id }) : r;
-        });
+        return mutate(
+          (p) => {
+            const r = ops.addSkill(p, s);
+            return r.ok ? ok({ project: r.value, value: s.id }) : r;
+          },
+          { label: `Add skill “${s.name}”` },
+        );
       },
-      updateSkill: (id, patch) => mutate((p) => simple(ops.updateSkill(p, id, patch))),
+      updateSkill: (id, patch) => mutate((p) => simple(ops.updateSkill(p, id, patch)), { label: `Edit skill ${nm("skills", id)} (${fields(patch)})`, key: `skill:${id}:${fields(patch)}` }),
       duplicateSkill: (id) =>
-        mutate((p) => {
-          const r = ops.duplicateSkill(p, id);
-          return r.ok ? ok({ project: r.value.project, value: r.value.newId }) : r;
-        }),
-      deleteSkill: (id, o = {}) => mutate((p) => simple(ops.deleteSkill(p, id, o))),
-      assignSkill: (cid, sid) => mutate((p) => simple(ops.assignSkill(p, cid, sid))),
-      unassignSkill: (cid, sid) => mutate((p) => simple(ops.unassignSkill(p, cid, sid))),
-      moveSkill: (cid, from, to) => mutate((p) => simple(ops.moveSkill(p, cid, from, to))),
-      updateRules: (patch) => mutate((p) => ok({ project: ops.updateRules(p, patch), value: undefined })),
-      updateProjectMeta: (patch) => mutate((p) => ok({ project: ops.updateProjectMeta(p, patch), value: undefined })),
+        mutate(
+          (p) => {
+            const r = ops.duplicateSkill(p, id);
+            return r.ok ? ok({ project: r.value.project, value: r.value.newId }) : r;
+          },
+          { label: `Duplicate skill ${nm("skills", id)}` },
+        ),
+      deleteSkill: (id, o = {}) => mutate((p) => simple(ops.deleteSkill(p, id, o)), { label: `Delete skill ${nm("skills", id)}` }),
+      assignSkill: (cid, sid) => mutate((p) => simple(ops.assignSkill(p, cid, sid)), { label: `Give ${nm("skills", sid)} to ${nm("characters", cid)}` }),
+      unassignSkill: (cid, sid) => mutate((p) => simple(ops.unassignSkill(p, cid, sid)), { label: `Remove ${nm("skills", sid)} from ${nm("characters", cid)}` }),
+      moveSkill: (cid, from, to) => mutate((p) => simple(ops.moveSkill(p, cid, from, to)), { label: `Reorder skills of ${nm("characters", cid)}` }),
+      updateRules: (patch) => mutate((p) => ok({ project: ops.updateRules(p, patch), value: undefined }), { label: `Edit rules (${fields(patch)})`, key: `rules:${fields(patch)}` }),
+      updateProjectMeta: (patch) => mutate((p) => ok({ project: ops.updateProjectMeta(p, patch), value: undefined }), { label: `Edit project ${fields(patch)}`, key: `meta:${fields(patch)}` }),
 
       checkImport(text) {
         const r = parseProjectJson(text);
@@ -350,6 +398,30 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
 
       flushSave: () => saver.flush(),
       retrySave: () => saver.retry(),
+
+      undo() {
+        const cur = get().current;
+        const { past, future } = get().history;
+        const step = past.at(-1);
+        if (!cur || !step) return null;
+        const restored = { ...step.project, updatedAt: nowIso() };
+        set({ current: restored, history: { past: past.slice(0, -1), future: [...future, { project: cur, label: step.label, at: Date.now() }] } });
+        upsertSummary(restored);
+        saver.schedule(restored);
+        return step.label;
+      },
+
+      redo() {
+        const cur = get().current;
+        const { past, future } = get().history;
+        const step = future.at(-1);
+        if (!cur || !step) return null;
+        const restored = { ...step.project, updatedAt: nowIso() };
+        set({ current: restored, history: { past: [...past, { project: cur, label: step.label, at: Date.now() }], future: future.slice(0, -1) } });
+        upsertSummary(restored);
+        saver.schedule(restored);
+        return step.label;
+      },
 
       startDuel(req) {
         const live = get().current;
@@ -411,8 +483,9 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
         set((s) => ({ runs: s.runs.filter((r) => r.id !== id) }));
       },
 
-      updateBalance: (patch) => mutate((p) => ok({ project: ops.updateBalance(p, patch), value: undefined })),
-      setMatchupTarget: (aId, bId, winRate, note) => mutate((p) => simple(ops.setMatchupTarget(p, aId, bId, winRate, note))),
+      updateBalance: (patch) => mutate((p) => ok({ project: ops.updateBalance(p, patch), value: undefined }), { label: `Edit balance targets (${fields(patch)})`, key: `balance:${fields(patch)}` }),
+      setMatchupTarget: (aId, bId, winRate, note) =>
+        mutate((p) => simple(ops.setMatchupTarget(p, aId, bId, winRate, note)), { label: `${winRate ? "Set" : "Clear"} target ${nm("characters", aId)} vs ${nm("characters", bId)}` }),
 
       async createSnapshot(label, note) {
         const p = get().current;
@@ -431,35 +504,48 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
 
       addItem(overrides = {}) {
         const it = createItem(overrides);
-        return mutate((p) => {
-          const r = ops.addItem(p, it);
-          return r.ok ? ok({ project: r.value, value: it.id }) : r;
-        });
+        return mutate(
+          (p) => {
+            const r = ops.addItem(p, it);
+            return r.ok ? ok({ project: r.value, value: it.id }) : r;
+          },
+          { label: `Add item “${it.name}”` },
+        );
       },
-      updateItem: (id, patch) => mutate((p) => simple(ops.updateItem(p, id, patch))),
+      updateItem: (id, patch) => mutate((p) => simple(ops.updateItem(p, id, patch)), { label: `Edit item ${nm("items", id)} (${fields(patch)})`, key: `item:${id}:${fields(patch)}` }),
       duplicateItem: (id) =>
-        mutate((p) => {
-          const r = ops.duplicateItem(p, id);
-          return r.ok ? ok({ project: r.value.project, value: r.value.newId }) : r;
-        }),
-      deleteItem: (id, o = {}) => mutate((p) => simple(ops.deleteItem(p, id, o))),
-      equipItem: (cid, iid) => mutate((p) => simple(ops.equipItem(p, cid, iid))),
-      unequipItem: (cid, iid) => mutate((p) => simple(ops.unequipItem(p, cid, iid))),
+        mutate(
+          (p) => {
+            const r = ops.duplicateItem(p, id);
+            return r.ok ? ok({ project: r.value.project, value: r.value.newId }) : r;
+          },
+          { label: `Duplicate item ${nm("items", id)}` },
+        ),
+      deleteItem: (id, o = {}) => mutate((p) => simple(ops.deleteItem(p, id, o)), { label: `Delete item ${nm("items", id)}` }),
+      equipItem: (cid, iid) => mutate((p) => simple(ops.equipItem(p, cid, iid)), { label: `Equip ${nm("items", iid)} on ${nm("characters", cid)}` }),
+      unequipItem: (cid, iid) => mutate((p) => simple(ops.unequipItem(p, cid, iid)), { label: `Unequip ${nm("items", iid)} from ${nm("characters", cid)}` }),
 
       addEncounter(overrides = {}) {
         const e = createEncounter(overrides);
-        return mutate((p) => {
-          const r = ops.addEncounter(p, e);
-          return r.ok ? ok({ project: r.value, value: e.id }) : r;
-        });
+        return mutate(
+          (p) => {
+            const r = ops.addEncounter(p, e);
+            return r.ok ? ok({ project: r.value, value: e.id }) : r;
+          },
+          { label: `Add encounter “${e.name}”` },
+        );
       },
-      updateEncounter: (id, patch) => mutate((p) => simple(ops.updateEncounter(p, id, patch))),
+      updateEncounter: (id, patch) =>
+        mutate((p) => simple(ops.updateEncounter(p, id, patch)), { label: `Edit encounter ${nm("encounters", id)} (${fields(patch)})`, key: `enc:${id}:${fields(patch)}` }),
       duplicateEncounter: (id) =>
-        mutate((p) => {
-          const r = ops.duplicateEncounter(p, id);
-          return r.ok ? ok({ project: r.value.project, value: r.value.newId }) : r;
-        }),
-      deleteEncounter: (id) => mutate((p) => simple(ops.deleteEncounter(p, id))),
+        mutate(
+          (p) => {
+            const r = ops.duplicateEncounter(p, id);
+            return r.ok ? ok({ project: r.value.project, value: r.value.newId }) : r;
+          },
+          { label: `Duplicate encounter ${nm("encounters", id)}` },
+        ),
+      deleteEncounter: (id) => mutate((p) => simple(ops.deleteEncounter(p, id)), { label: `Delete encounter ${nm("encounters", id)}` }),
 
       startEncounter(req) {
         const project = get().current;

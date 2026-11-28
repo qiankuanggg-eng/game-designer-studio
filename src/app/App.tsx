@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAppStore } from "@/store/context";
-import { AppShell } from "./AppShell";
+import { AppShell, runRedo, runUndo } from "./AppShell";
 import { navigate, useRoute, type View } from "./router";
 
 // Views are code-split: each loads on first visit, keeping the initial bundle small.
@@ -68,6 +68,27 @@ export function App() {
   useEffect(() => {
     document.title = `${TITLES[route.view]} · Game Designer Studio`;
   }, [route.view]);
+
+  // Undo / redo shortcuts. Inside text fields the browser's own text undo applies instead.
+  const undo = useAppStore((s) => s.undo);
+  const redo = useAppStore((s) => s.redo);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT")) return;
+      const k = e.key.toLowerCase();
+      if (k === "z" && !e.shiftKey) {
+        e.preventDefault();
+        runUndo(undo);
+      } else if ((k === "z" && e.shiftKey) || k === "y") {
+        e.preventDefault();
+        runRedo(redo);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [undo, redo]);
 
   if (status === "loading")
     return (

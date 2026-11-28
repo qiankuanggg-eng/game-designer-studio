@@ -234,3 +234,55 @@ describe("app store — versions and balance targets", () => {
     expect(s().current!.balance.winRate).toEqual({ min: 0.4, max: 0.6 });
   });
 });
+
+describe("app store — undo / redo", () => {
+  it("undoes a referenced skill deletion, restoring the skill and every reference; redo deletes again", async () => {
+    const { s } = await setup();
+    await s().openSample();
+    unwrap(s().deleteSkill("sample-skill-shadow-needle", { removeReferences: true }));
+    expect(s().history.past.at(-1)!.label).toBe("Delete skill “Shadow Needle”");
+    expect(s().undo()).toBe("Delete skill “Shadow Needle”");
+    expect(s().current!.skills.some((x) => x.id === "sample-skill-shadow-needle")).toBe(true);
+    expect(s().current!.characters.find((c) => c.id === "sample-char-assassin")!.skillIds).toEqual(["sample-skill-heartpiercer", "sample-skill-shadow-needle"]);
+    expect(s().redo()).toBe("Delete skill “Shadow Needle”");
+    expect(s().current!.skills.some((x) => x.id === "sample-skill-shadow-needle")).toBe(false);
+  });
+
+  it("coalesces rapid edits of the same field into one step, but not different fields", async () => {
+    const { s } = await setup();
+    await s().openSample();
+    for (const hp of [1, 10, 100, 1000, 1234]) unwrap(s().updateCharacter("sample-char-bandit", { hp }));
+    unwrap(s().updateCharacter("sample-char-bandit", { attack: 5 }));
+    expect(s().history.past).toHaveLength(2);
+    s().undo();
+    expect(s().current!.characters.find((c) => c.id === "sample-char-bandit")!).toMatchObject({ hp: 1234, attack: 100 });
+    s().undo();
+    expect(s().current!.characters.find((c) => c.id === "sample-char-bandit")!.hp).toBe(820);
+    expect(s().undo()).toBe(null);
+  });
+
+  it("a new edit after undo clears the redo stack; undo is autosaved", async () => {
+    const repo = createMemoryRepository();
+    const { s } = await setup(repo);
+    await s().openSample();
+    unwrap(s().updateRules({ ratioK: 5 }));
+    s().undo();
+    expect(s().history.future).toHaveLength(1);
+    unwrap(s().updateRules({ maxEvents: 50 }));
+    expect(s().history.future).toEqual([]);
+    expect(s().redo()).toBe(null);
+    await s().flushSave();
+    const saved = (await repo.getProject(SAMPLE_PROJECT_ID))!.project.rules;
+    expect([saved.ratioK, saved.maxEvents]).toEqual([100, 50]);
+  });
+
+  it("history is per project and capped", async () => {
+    const { s } = await setup();
+    await s().openSample();
+    for (let i = 0; i < 120; i++) unwrap(s().addSkill({ name: `S${i}` }));
+    expect(s().history.past).toHaveLength(100);
+    const other = await s().createProject("Other");
+    expect(s().current!.id).toBe(other);
+    expect(s().history).toEqual({ past: [], future: [] });
+  });
+});
