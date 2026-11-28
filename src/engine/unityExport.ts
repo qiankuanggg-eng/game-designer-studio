@@ -23,6 +23,14 @@ export interface UnityStats {
   critMultiplier: number;
 }
 
+/** JsonUtility has no unions: one flat class, unused fields are 0. type: "damage" | "trueDamage" | "armorBreak". */
+export interface UnityEffect {
+  type: string;
+  multiplier: number;
+  amount: number;
+  duration: number;
+}
+
 export interface UnityExport {
   schema: string;
   engineVersion: string;
@@ -30,7 +38,7 @@ export interface UnityExport {
   exportedAt: string;
   rules: { damageFormula: string; ratioK: number; maxBattleTime: number; maxEvents: number };
   characters: { id: string; name: string; characterClass: string; level: number; baseStats: UnityStats; effectiveStats: UnityStats; skillIds: string[]; equipmentIds: string[] }[];
-  skills: { id: string; name: string; description: string; cooldown: number; canCrit: boolean; damageMultipliers: number[] }[];
+  skills: { id: string; name: string; description: string; cooldown: number; canCrit: boolean; effects: UnityEffect[] }[];
   items: { id: string; name: string; slot: string; cost: number; mods: UnityStats }[];
   encounters: { id: string; name: string; heroId: string; healBetweenWaves: number; waves: { name: string; reward: number; enemyIds: string[] }[] }[];
 }
@@ -68,7 +76,12 @@ export function toUnityExport(project: Project, exportedAt = new Date().toISOStr
       description: s.description,
       cooldown: s.cooldown,
       canCrit: s.canCrit,
-      damageMultipliers: s.effects.filter((e) => e.type === "damage").map((e) => e.multiplier),
+      effects: s.effects.map((e) => ({
+        type: e.type,
+        multiplier: e.type === "armorBreak" ? 0 : e.multiplier,
+        amount: e.type === "armorBreak" ? e.amount : 0,
+        duration: e.type === "armorBreak" ? e.duration : 0,
+      })),
     })),
     items: project.items.map((i) => ({ id: i.id, name: i.name, slot: i.slot, cost: i.cost, mods: stats(i.mods) })),
     encounters: project.encounters.map((e) => ({

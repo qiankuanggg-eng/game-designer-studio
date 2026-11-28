@@ -1,7 +1,12 @@
 import type { CombatRules, Id } from "@/domain/types";
 
 /** Bump when battle rules change in a way that can change results. Stored with every run and snapshot. */
-export const ENGINE_VERSION = "1.0.0";
+export const ENGINE_VERSION = "1.1.0";
+
+export type EngineEffect =
+  | { kind: "damage"; multiplier: number }
+  | { kind: "trueDamage"; multiplier: number }
+  | { kind: "armorBreak"; amount: number; durationMs: number };
 
 /** A skill resolved for the engine: only what the simulation needs. */
 export interface EngineSkill {
@@ -10,8 +15,8 @@ export interface EngineSkill {
   /** Milliseconds (integer). */
   cooldownMs: number;
   canCrit: boolean;
-  /** One entry per damage effect. */
-  damageMultipliers: number[];
+  /** In authoring order. */
+  effects: EngineEffect[];
 }
 
 /** A combatant with final (effective) stats. Times in integer milliseconds. */
@@ -52,6 +57,8 @@ export interface BattleEvent {
   actionName: string;
   damage: number;
   crit: boolean;
+  /** Armor break applied by this action, if any (total amount, longest duration in ms). */
+  armorBreak?: { amount: number; durationMs: number };
   /** Target HP after this tick's damage was applied (can be ≤ 0). */
   targetHpAfter: number;
 }

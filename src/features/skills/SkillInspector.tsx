@@ -6,9 +6,20 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { NumberField, TextAreaField, TextField } from "@/components/common/fields";
 import { Button } from "@/components/ui/button";
 import { findSkillReferences } from "@/domain/operations";
-import type { Effect, Skill } from "@/domain/types";
+import type { Effect, EffectType, Skill } from "@/domain/types";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { issuesByField, validateSkill } from "@/domain/validation";
 import { useAppStore, useProject } from "@/store/context";
+
+const EFFECT_INFO: Record<EffectType, { label: string; help: string; create: () => Effect }> = {
+  damage: { label: "Damage", help: "attack × multiplier, reduced by defense (project formula).", create: () => ({ type: "damage", multiplier: 1 }) },
+  trueDamage: { label: "True damage", help: "attack × multiplier, ignores defense entirely.", create: () => ({ type: "trueDamage", multiplier: 0.5 }) },
+  armorBreak: {
+    label: "Armor break",
+    help: "Lowers the target's defense for a while. Re-using this skill refreshes it; breaks from different skills add up.",
+    create: () => ({ type: "armorBreak", amount: 20, duration: 4 }),
+  },
+};
 
 export function SkillInspector({ skill: s }: { skill: Skill }) {
   const project = useProject();
@@ -75,15 +86,16 @@ export function SkillInspector({ skill: s }: { skill: Skill }) {
           <ol className="flex flex-col gap-2">
             {s.effects.map((effect, i) => (
               <li key={i} className="rounded-md border border-border bg-background p-3">
-                <div className="mb-2 flex items-center justify-between">
+                <div className="mb-1 flex items-center justify-between">
                   <span className="text-sm font-medium">
-                    {i + 1}. {effect.type === "damage" ? "Damage" : effect.type}
+                    {i + 1}. {EFFECT_INFO[effect.type].label}
                   </span>
                   <Button variant="ghost" size="icon-xs" aria-label={`Remove effect ${i + 1}`} onClick={() => set({ effects: s.effects.filter((_, j) => j !== i) })}>
                     <X aria-hidden />
                   </Button>
                 </div>
-                {effect.type === "damage" && (
+                <p className="mb-2 text-xs text-muted-foreground">{EFFECT_INFO[effect.type].help}</p>
+                {(effect.type === "damage" || effect.type === "trueDamage") && (
                   <NumberField
                     label="Multiplier (× attack)"
                     value={effect.multiplier}
@@ -92,13 +104,31 @@ export function SkillInspector({ skill: s }: { skill: Skill }) {
                     suffix="×"
                   />
                 )}
+                {effect.type === "armorBreak" && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <NumberField label="Defense removed" value={effect.amount} onCommit={(amount) => setEffect(i, { ...effect, amount })} errors={errs[`effects.${i}.amount`] ?? []} />
+                    <NumberField label="Duration (s)" value={effect.duration} onCommit={(duration) => setEffect(i, { ...effect, duration })} errors={errs[`effects.${i}.duration`] ?? []} suffix="s" />
+                  </div>
+                )}
               </li>
             ))}
           </ol>
-          <Button variant="outline" size="sm" onClick={() => set({ effects: [...s.effects, { type: "damage", multiplier: 1 }] })}>
-            <Plus aria-hidden /> Add damage effect
-          </Button>
-          <p className="text-xs text-muted-foreground">Damage is the only effect type in M1. DoT, buffs, dodge, armor break and resource costs are planned.</p>
+          <Select value="" onValueChange={(t) => set({ effects: [...s.effects, EFFECT_INFO[t as EffectType].create()] })}>
+            <SelectTrigger size="sm" aria-label="Add an effect" className="w-full">
+              <span className="flex items-center gap-1.5 text-placeholder">
+                <Plus className="size-4" aria-hidden />
+                <SelectValue placeholder="Add effect…" />
+              </span>
+            </SelectTrigger>
+            <SelectContent>
+              {(Object.keys(EFFECT_INFO) as EffectType[]).map((t) => (
+                <SelectItem key={t} value={t}>
+                  {EFFECT_INFO[t].label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">Effects resolve in order. A crit multiplies the total damage of the action (not armor break). DoT, buffs, dodge and resource costs are planned.</p>
         </section>
 
         <section aria-labelledby="usedby-heading" className="flex flex-col gap-2">

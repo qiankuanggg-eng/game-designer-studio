@@ -231,9 +231,9 @@ export function queryCharacters(characters: readonly Character[], q: CharacterQu
     .sort((a, b) => sign * compare(a[key], b[key]) || collator.compare(a.name, b.name));
 }
 
-/** Sum of damage multipliers — the table's sortable "Multiplier" column. */
+/** Sum of damage + true-damage multipliers — the table's sortable "Damage ×" column. */
 export function totalDamageMultiplier(skill: Skill): number {
-  return skill.effects.reduce((sum, e) => (e.type === "damage" ? sum + e.multiplier : sum), 0);
+  return skill.effects.reduce((sum, e) => (e.type === "damage" || e.type === "trueDamage" ? sum + e.multiplier : sum), 0);
 }
 
 export function querySkills(p: Pick<Project, "skills" | "characters">, q: SkillQuery = {}): Skill[] {

@@ -63,10 +63,17 @@ export function validateEffect(effect: Effect, prefix: string): FieldIssue[] {
     case "damage":
       checkNumber(issues, `${prefix}.multiplier`, effect.multiplier, "Damage multiplier", "nonNegative");
       break;
+    case "trueDamage":
+      checkNumber(issues, `${prefix}.multiplier`, effect.multiplier, "True damage multiplier", "nonNegative");
+      break;
+    case "armorBreak":
+      checkNumber(issues, `${prefix}.amount`, effect.amount, "Armor break amount", "nonNegative");
+      checkNumber(issues, `${prefix}.duration`, effect.duration, "Armor break duration", "positive");
+      break;
     default: {
       // Exhaustiveness guard: adding a new Effect member forces a case here.
-      const never: never = effect.type;
-      issues.push({ field: prefix, message: `Unknown effect type "${String(never)}".` });
+      const never: never = effect;
+      issues.push({ field: prefix, message: `Unknown effect type "${String((never as { type?: unknown }).type)}".` });
     }
   }
   return issues;

@@ -19,17 +19,32 @@ export interface DamageEffect {
   multiplier: number;
 }
 
+/** Engine 1.1: attack × multiplier, ignoring defense (floor 1). Crits apply. */
+export interface TrueDamageEffect {
+  type: "trueDamage";
+  multiplier: number;
+}
+
 /**
- * Union of all effect kinds. Planned members (not implemented, do not persist yet):
- *   { type: "dot"; damagePerTick; tickInterval; duration }
- *   { type: "buff" | "debuff"; stat; amount; duration }
- *   { type: "dodge"; chance; duration }
- *   { type: "armorBreak"; amount; duration }
- *   { type: "resourceCost"; resource: "neili"; amount }
+ * Engine 1.1: lowers the target's defense by `amount` for `duration` seconds.
+ * Re-applying the same skill refreshes the duration (no stacking); breaks from
+ * different skills add up. Defense never goes below 0.
  */
-export type Effect = DamageEffect;
+export interface ArmorBreakEffect {
+  type: "armorBreak";
+  amount: number;
+  duration: number;
+}
+
+/**
+ * Union of all effect kinds. Adding a member needs a case in validateEffect,
+ * parseEffect, the engine (resolve + battle) and the Skill inspector — the
+ * `never` guards point at each one. Still planned:
+ *   dot, buff/debuff, dodge, resourceCost (neili).
+ */
+export type Effect = DamageEffect | TrueDamageEffect | ArmorBreakEffect;
 export type EffectType = Effect["type"];
-export const EFFECT_TYPES: readonly EffectType[] = ["damage"] as const;
+export const EFFECT_TYPES: readonly EffectType[] = ["damage", "trueDamage", "armorBreak"] as const;
 
 // ---------------------------------------------------------------------------
 // Entities

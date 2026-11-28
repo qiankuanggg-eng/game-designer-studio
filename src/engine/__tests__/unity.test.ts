@@ -38,7 +38,7 @@ describe("Unity export", () => {
     expect(sw.baseStats.defense).toBe(35);
     expect(sw.effectiveStats.defense).toBe(50);
     expect(sw.characterClass).toBe("Swordsman");
-    expect(out.skills.find((s) => s.id === "sample-skill-heartpiercer")!.damageMultipliers).toEqual([3]);
+    expect(out.skills.find((s) => s.id === "sample-skill-heartpiercer")!.effects).toEqual([{ type: "damage", multiplier: 3, amount: 0, duration: 0 }]);
     expect(out.encounters[0]!.waves).toHaveLength(5);
   });
 

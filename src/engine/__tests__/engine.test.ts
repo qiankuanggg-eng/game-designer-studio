@@ -15,7 +15,7 @@ const RATIO: CombatRules = { ...DEFAULT_RULES, damageFormula: "ratio", ratioK: 1
 function fighter(over: Partial<EngineCombatant> = {}): EngineCombatant {
   return { id: over.name ?? "f", name: "F", hp: 100, attack: 10, defense: 0, attackIntervalMs: 1000, critChance: 0, critMultiplier: 2, skills: [], ...over };
 }
-const skill = (over: Partial<EngineSkill> = {}): EngineSkill => ({ id: "s", name: "S", cooldownMs: 3000, canCrit: true, damageMultipliers: [2], ...over });
+const skill = (over: Partial<EngineSkill> = {}): EngineSkill => ({ id: "s", name: "S", cooldownMs: 3000, canCrit: true, effects: [{ kind: "damage", multiplier: 2 }], ...over });
 const duel = (a: EngineCombatant, b: EngineCombatant, rules = SUB, extra: Partial<BattleSetup> = {}): BattleSetup => ({ teams: [[a], [b]], rules, skillsReadyAtStart: true, ...extra });
 
 describe("damage formulas", () => {
@@ -43,7 +43,7 @@ describe("timing, skills and crits", () => {
   });
 
   it("a ready skill replaces the basic attack and respects its cooldown", () => {
-    const a = fighter({ attack: 10, skills: [skill({ cooldownMs: 2500, damageMultipliers: [3] })] });
+    const a = fighter({ attack: 10, skills: [skill({ cooldownMs: 2500, effects: [{ kind: "damage", multiplier: 3 }] })] });
     const r = simulateBattle(duel(a, fighter({ hp: 1000, attack: 0 }), SUB, { rules: { ...SUB, maxBattleTime: 6 } }), 1, { log: true });
     const mine = r.log!.filter((e) => e.team === 0).map((e) => `${e.t}:${e.action}`);
     // t=1000 skill (ready at 0) → ready again at 3500; t=2000,3000 basic; t=4000 skill → 6500; 5000, 6000 basic.
@@ -71,7 +71,7 @@ describe("timing, skills and crits", () => {
   });
 
   it("skills with canCrit=false never crit even at crit chance 1", () => {
-    const a = fighter({ critChance: 1, skills: [skill({ canCrit: false, cooldownMs: 0, damageMultipliers: [1] })] });
+    const a = fighter({ critChance: 1, skills: [skill({ canCrit: false, cooldownMs: 0, effects: [{ kind: "damage", multiplier: 1 }] })] });
     const r = simulateBattle(duel(a, fighter({ attack: 0, hp: 30 })), 1, { log: true });
     expect(r.log!.some((e) => e.crit)).toBe(false);
   });

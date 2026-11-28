@@ -79,6 +79,10 @@ function parseEffect(c: Collector, raw: unknown, path: string): Effect | null {
   switch (raw.type) {
     case "damage":
       return { type: "damage", multiplier: num(c, raw, "multiplier", path) };
+    case "trueDamage":
+      return { type: "trueDamage", multiplier: num(c, raw, "multiplier", path) };
+    case "armorBreak":
+      return { type: "armorBreak", amount: num(c, raw, "amount", path), duration: num(c, raw, "duration", path) };
     default:
       c.add(`${path}.type`, `unsupported effect type ${JSON.stringify(raw.type)}`);
       return null;

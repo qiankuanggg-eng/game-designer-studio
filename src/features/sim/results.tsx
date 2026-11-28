@@ -189,6 +189,11 @@ export function EventLog({ events, names }: { events: BattleEvent[]; names: [str
               <td className="px-2 py-1">
                 {e.actionName}
                 {e.crit && <span className="ml-1 rounded bg-warning/15 px-1 text-[10px] font-semibold text-warning">CRIT</span>}
+                {e.armorBreak && (
+                  <span className="ml-1 rounded bg-brand/15 px-1 text-[10px] font-semibold text-brand-text">
+                    −{e.armorBreak.amount} DEF {(e.armorBreak.durationMs / 1000).toFixed(1)}s
+                  </span>
+                )}
               </td>
               <td className="px-2 py-1">{names[e.targetTeam][e.target]}</td>
               <td className="px-2 py-1 text-right tabular-nums">{e.damage.toFixed(1)}</td>

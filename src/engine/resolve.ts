@@ -13,7 +13,16 @@ export function toEngineSkill(s: Skill): EngineSkill {
     name: s.name,
     cooldownMs: Math.max(0, toMs(s.cooldown)),
     canCrit: s.canCrit,
-    damageMultipliers: s.effects.filter((e) => e.type === "damage").map((e) => e.multiplier),
+    effects: s.effects.map((e) => {
+      switch (e.type) {
+        case "damage":
+          return { kind: "damage" as const, multiplier: e.multiplier };
+        case "trueDamage":
+          return { kind: "trueDamage" as const, multiplier: e.multiplier };
+        case "armorBreak":
+          return { kind: "armorBreak" as const, amount: e.amount, durationMs: Math.max(1, toMs(e.duration)) };
+      }
+    }),
   };
 }
 

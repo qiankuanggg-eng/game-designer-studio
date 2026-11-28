@@ -47,6 +47,15 @@ namespace GameDesignerStudio
     }
 
     [Serializable]
+    public class GdsEffect
+    {
+        public string type;             // "damage" | "trueDamage" | "armorBreak"
+        public float multiplier;        // damage, trueDamage
+        public float amount;            // armorBreak: defense removed
+        public float duration;          // armorBreak: seconds
+    }
+
+    [Serializable]
     public class GdsSkill
     {
         public string id;
@@ -54,7 +63,7 @@ namespace GameDesignerStudio
         public string description;
         public float cooldown;          // seconds
         public bool canCrit;
-        public float[] damageMultipliers;
+        public GdsEffect[] effects;
     }
 
     [Serializable]
@@ -98,10 +107,13 @@ namespace GameDesignerStudio
         public GdsItem[] items;
         public GdsEncounter[] encounters;
 
-        /// Damage of one effect before crit, matching the Game Designer Studio engine 1.0.0.
-        public float EffectDamage(float attack, float multiplier, float defense)
+        /// Damage of one effect before crit, matching the Game Designer Studio engine 1.1.0.
+        /// `defense` is the target's effective defense (base minus active armor breaks, floored at 0).
+        public float EffectDamage(GdsEffect effect, float attack, float defense)
         {
-            float raw = attack * multiplier;
+            if (effect.type == "armorBreak") return 0f;
+            float raw = attack * effect.multiplier;
+            if (effect.type == "trueDamage") return Mathf.Max(1f, raw);
             if (rules.damageFormula == "subtractive") return Mathf.Max(1f, raw - defense);
             return Mathf.Max(1f, raw * rules.ratioK / (rules.ratioK + defense));
         }

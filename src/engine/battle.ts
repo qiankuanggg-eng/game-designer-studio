@@ -1,6 +1,6 @@
 import { effectDamage } from "./damage";
 import { mulberry32 } from "./prng";
-import type { BattleEvent, BattleResult, BattleSetup, EngineCombatant } from "./types";
+import type { BattleEvent, BattleResult, BattleSetup, EngineCombatant, EngineEffect } from "./types";
 
 /**
  * Event-driven battle simulation. Rules (also in docs/COMBAT_ENGINE.md):
@@ -13,6 +13,12 @@ import type { BattleEvent, BattleResult, BattleSetup, EngineCombatant } from "./
  * 3. Target: the first living enemy (in team order) at the start of the tick.
  * 4. Every action draws exactly one random number for its crit roll (even when
  *    it cannot crit), so the stream stays aligned. crit = canCrit && r < critChance.
+ * 4b. Effects (engine 1.1): damage uses the target's *effective* defense =
+ *    max(0, defense − active armor breaks). trueDamage ignores defense
+ *    (floor 1). A crit multiplies the action's total damage, not debuffs.
+ *    armorBreak is applied at the end of the tick (like damage); re-applying
+ *    the same skill refreshes its duration instead of stacking; breaks from
+ *    different skills add up. A break expires once t ≥ appliedAt + duration.
  * 5. All actions scheduled at the same millisecond form one tick. They are
  *    computed in a fixed order (team 0 before team 1, then by member index) and
  *    their damage is applied together at the end of the tick. A combatant that
@@ -38,6 +44,7 @@ export function simulateBattle(setup: BattleSetup, seed: number, opts: { log?: b
       next: c.attackIntervalMs,
       readyAt: c.skills.map((s) => (setup.skillsReadyAtStart ? 0 : s.cooldownMs)),
       dealt: 0,
+      breaks: new Map<string, { amount: number; until: number }>(),
     })),
   ) as [State[], State[]];
 
@@ -71,7 +78,7 @@ export function simulateBattle(setup: BattleSetup, seed: number, opts: { log?: b
     if (nextT > maxTimeMs) return finish(null, "maxBattleTime", maxTimeMs);
     t = nextT;
 
-    const pending: { ti: 0 | 1; target: State; dmg: number; ev?: BattleEvent }[] = [];
+    const pending: { ti: 0 | 1; target: State; dmg: number; brk: { key: string; amount: number; durationMs: number }[]; ev?: BattleEvent }[] = [];
     for (const ti of [0, 1] as const) {
       const enemies = teams[ti === 0 ? 1 : 0];
       teams[ti].forEach((s, ci) => {
@@ -87,9 +94,15 @@ export function simulateBattle(setup: BattleSetup, seed: number, opts: { log?: b
         const r = rng();
         const canCrit = skill ? skill.canCrit : true;
         const crit = canCrit && r < s.c.critChance;
-        const mults = skill ? skill.damageMultipliers : [1];
+        const effects = skill ? skill.effects : BASIC;
+        const def = effectiveDefense(target, t);
         let dmg = 0;
-        for (const m of mults) dmg += effectDamage(rules, s.c.attack, m, target.c.defense);
+        const brk: { key: string; amount: number; durationMs: number }[] = [];
+        for (const e of effects) {
+          if (e.kind === "damage") dmg += effectDamage(rules, s.c.attack, e.multiplier, def);
+          else if (e.kind === "trueDamage") dmg += Math.max(1, s.c.attack * e.multiplier);
+          else brk.push({ key: skill!.id, amount: e.amount, durationMs: e.durationMs });
+        }
         if (crit) dmg *= s.c.critMultiplier;
         if (skill) {
           s.readyAt[skillIdx] = t + skill.cooldownMs;
@@ -102,6 +115,7 @@ export function simulateBattle(setup: BattleSetup, seed: number, opts: { log?: b
           ti,
           target,
           dmg,
+          brk,
           ...(log
             ? {
                 ev: {
@@ -115,6 +129,7 @@ export function simulateBattle(setup: BattleSetup, seed: number, opts: { log?: b
                   damage: dmg,
                   crit,
                   targetHpAfter: 0,
+                  ...(brk.length ? { armorBreak: { amount: brk.reduce((n, b) => n + b.amount, 0), durationMs: Math.max(...brk.map((b) => b.durationMs)) } } : {}),
                 },
               }
             : {}),
@@ -122,7 +137,10 @@ export function simulateBattle(setup: BattleSetup, seed: number, opts: { log?: b
       });
     }
 
-    for (const p of pending) p.target.hp -= p.dmg;
+    for (const p of pending) {
+      p.target.hp -= p.dmg;
+      for (const b of p.brk) p.target.breaks.set(b.key, { amount: b.amount, until: t + b.durationMs });
+    }
     if (log) for (const p of pending) if (p.ev) log.push({ ...p.ev, targetHpAfter: p.target.hp });
 
     const a0 = alive(0);
@@ -142,4 +160,14 @@ interface State {
   next: number;
   readyAt: number[];
   dealt: number;
+  /** Active armor breaks on this combatant, keyed by the skill that applied them. */
+  breaks: Map<string, { amount: number; until: number }>;
+}
+
+const BASIC: readonly EngineEffect[] = [{ kind: "damage", multiplier: 1 }];
+
+function effectiveDefense(s: State, t: number): number {
+  let def = s.c.defense;
+  for (const b of s.breaks.values()) if (t < b.until) def -= b.amount;
+  return Math.max(0, def);
 }
