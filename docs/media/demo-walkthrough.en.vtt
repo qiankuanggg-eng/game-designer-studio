@@ -1,0 +1,57 @@
+WEBVTT
+
+1
+00:00:00.127 --> 00:00:03.131
+Game Designer Studio — a local-first workbench for game numeric design and combat balancing.
+
+2
+00:00:03.131 --> 00:00:06.444
+Open the Dark Wuxia sample: editable demo data, stored only in your browser.
+
+3
+00:00:06.444 --> 00:00:11.294
+Combat Lab: 10,000 seeded battles, run in a Web Worker. Guardian vs Assassin.
+
+4
+00:00:11.294 --> 00:00:14.496
+The problem: Guardian wins 100% of the time. The counter is too hard.
+
+5
+00:00:14.496 --> 00:00:19.405
+Set a matchup target of 55–70%. 50% is never assumed; every hint names its evidence.
+
+6
+00:00:19.405 --> 00:00:22.298
+Save an immutable version before tuning anything.
+
+7
+00:00:22.298 --> 00:00:26.392
+The fix (engine 1.1): split Shadow Needle into 0.7× normal + 0.7× true damage (ignores defense).
+
+8
+00:00:26.392 --> 00:00:30.173
+Same for Heartpiercer: 0.7× normal + 2.3× true. Lower-armor matchups stay exactly the same.
+
+9
+00:00:30.173 --> 00:00:33.367
+Every edit can be undone and redone (Ctrl+Z / Ctrl+Shift+Z).
+
+10
+00:00:33.367 --> 00:00:41.247
+Same-seed A/B, 10,000 battles per version: 100% → 68.6%. The intervals don't overlap.
+
+11
+00:00:41.247 --> 00:00:45.155
+Analytics: the new run is on target — judged on the whole 95% interval, not one number.
+
+12
+00:00:45.155 --> 00:00:50.039
+Encounters: consecutive waves, HP carried over, a difficulty curve with confidence intervals.
+
+13
+00:00:50.039 --> 00:00:53.887
+Economy: wave rewards vs item costs — how many runs until the hero can afford each item.
+
+14
+00:00:53.887 --> 00:00:57.421
+No server, no account, no tracking. github.com/qiankuanggg-eng/game-designer-studio
