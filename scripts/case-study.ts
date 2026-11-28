@@ -75,15 +75,61 @@ const enc = (p: Project) => {
   return summarizeEncounter(b, inputs.value.waves);
 };
 const e0 = enc(base), eA = enc(optA), eB = enc(optB);
-console.log(`Encounter full clear (hero + Iron Vambraces)  base ${pct(e0.fullClear.p)} | A ${pct(eA.fullClear.p)} | B ${pct(eB.fullClear.p)}  [B: ${pct(eB.fullClear.ci.lo)}–${pct(eB.fullClear.ci.hi)}]`);
+// The sample originally shipped with the Hired Knife sharing Shadow Needle. Reproduce that coupling explicitly:
+const coupled = (p: Project) => { const q = structuredClone(p); q.characters.find((c) => c.id === "sample-char-hired-knife")!.skillIds = ["sample-skill-shadow-needle"]; return q; };
+const eBc = enc(coupled(optB));
+console.log(`Encounter full clear (hero + Iron Vambraces)  base ${pct(e0.fullClear.p)} | A ${pct(eA.fullClear.p)} | B ${pct(eBc.fullClear.p)} with the original shared skill, ${pct(eB.fullClear.p)} after giving the Hired Knife its own skill`);
 
 console.log("\n6) Sensitivity — how far the result moves for a one-step change (10,000 battles per row)");
 for (const d of [47, 48, 49]) console.log(line(`Guardian DEF ${d}`, duel(withDef(base, d), G, A)));
 for (const m of [2.2, 2.3, 2.4]) console.log(line(`Needle ×${m}`, duel(withNeedle(base, m), G, A)));
 
-console.log("\n7) Final A/B — same seed, 10,000 battles, before vs after (option A)");
+console.log("\n7) A/B for option A — same seed, 10,000 battles (shown for completeness; A is rejected in section 5)");
 const before = duel(base, G, A), after = duel(optA, G, A);
 const cmp = compareRates(before.winA, after.winA);
 console.log(line("Before (v1)", before));
 console.log(line("After  (DEF 48)", after));
 console.log(`Change ${(cmp.diff * 100).toFixed(1)} pts; intervals overlap: ${cmp.overlap ? "yes (may not be significant)" : "no (difference is likely real)"}`);
+
+// ---------------------------------------------------------------------------
+// Engine 1.1: true damage / armor break. The fix.
+// ---------------------------------------------------------------------------
+const withAssassinSkills = (p: Project, needle: [number, number], heart: [number, number]) => {
+  const q = structuredClone(p);
+  q.skills.find((s) => s.id === "sample-skill-shadow-needle")!.effects = [{ type: "damage", multiplier: needle[0] }, { type: "trueDamage", multiplier: needle[1] }];
+  q.skills.find((s) => s.id === "sample-skill-heartpiercer")!.effects = [{ type: "damage", multiplier: heart[0] }, { type: "trueDamage", multiplier: heart[1] }];
+  return q;
+};
+const S = "sample-char-swordsman", Bn = "sample-char-bandit";
+
+console.log("\n8) Engine 1.1 attempt: armor break on Heartpiercer (10,000 battles) — not Guardian-specific");
+for (const [amt, dur] of [[35, 5], [40, 5], [45, 5]] as const) {
+  const q = structuredClone(base);
+  q.skills.find((s) => s.id === "sample-skill-heartpiercer")!.effects = [{ type: "damage", multiplier: 3 }, { type: "armorBreak", amount: amt, duration: dur }];
+  const ga = duel(q, G, A), sa = duel(q, S, A), ab = duel(q, A, Bn);
+  console.log(`Heartpiercer + break ${amt}/${dur}s`.padEnd(30), `G>A ${pct(ga.winA.p)} | Sw>A ${pct(sa.winA.p)} (base 84.6%) | A>B ${pct(ab.winA.p)} (base 76.5%)`);
+}
+
+console.log("\n9) Option C — split each Assassin skill into normal damage ×0.7 + true damage (rest): same total vs DEF < 37.8");
+const optC = withAssassinSkills(base, [0.7, 0.7], [0.7, 2.3]);
+const cGA = duel(optC, G, A);
+console.log(line("C: Guardian vs Assassin", cGA));
+console.log("Side effects (identical = same win count, same seed):");
+for (const [a, b, label] of [...pairs, [G, A, "Guardian vs Assassin (target)"]] as [string, string, string][]) {
+  const s0 = duel(base, a, b), sC = duel(optC, a, b);
+  console.log(`  ${label.padEnd(40)} base ${pct(s0.winA.p).padStart(6)} | C ${pct(sC.winA.p).padStart(6)}  ${s0.winA.k === sC.winA.k ? "identical" : "changed"}`);
+}
+const eC = enc(optC);
+console.log(`  Encounter full clear (hero + Iron Vambraces)  base ${pct(e0.fullClear.p)} | C ${pct(eC.fullClear.p)}  ${e0.fullClear.k === eC.fullClear.k ? "identical" : "changed"}`);
+
+console.log("\n10) Sensitivity of option C — Heartpiercer normal part (10,000 battles)");
+for (const h of [0.67, 0.7, 0.72, 0.75]) console.log(line(`Heartpiercer ${h} + true ${Math.round((3 - h) * 100) / 100}`, duel(withAssassinSkills(base, [0.7, 0.7], [h, Math.round((3 - h) * 100) / 100]), G, A)));
+console.log("Why the 0.7 normal part: 54 × 0.7 = 37.8 > Swordsman DEF 35, so the normal part never hits the 1-damage floor vs Swordsman or Bandit.");
+const tight = duel(withAssassinSkills(base, [0.65, 0.75], [0.7, 2.3]), S, A);
+console.log(`Counter-example: needle 0.65 (54 × 0.65 = 35.1, floor kicks in) → Swordsman vs Assassin ${pct(tight.winA.p)} (base 84.6%) — changed.`);
+
+console.log("\n11) Final A/B for option C — same seed, 10,000 battles");
+const cmpC = compareRates(before.winA, cGA.winA);
+console.log(line("Before (v1)", before));
+console.log(line("After  (option C)", cGA));
+console.log(`Change ${(cmpC.diff * 100).toFixed(1)} pts; intervals overlap: ${cmpC.overlap ? "yes (may not be significant)" : "no (difference is likely real)"}; target 55–70%: ${cGA.winA.ci.lo >= 0.55 && cGA.winA.ci.hi <= 0.7 ? "whole interval inside" : "not fully inside"}`);

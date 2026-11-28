@@ -97,3 +97,30 @@ describe("compatibility and data", () => {
     expect(back.ok && back.value.project.skills.at(-1)).toEqual(s);
   });
 });
+
+describe("case study option C (docs/CASE_STUDY.md)", () => {
+  const base = createSampleProject();
+  const fixed = structuredClone(base);
+  fixed.skills.find((s) => s.id === "sample-skill-shadow-needle")!.effects = [{ type: "damage", multiplier: 0.7 }, { type: "trueDamage", multiplier: 0.7 }];
+  fixed.skills.find((s) => s.id === "sample-skill-heartpiercer")!.effects = [{ type: "damage", multiplier: 0.7 }, { type: "trueDamage", multiplier: 2.3 }];
+  const wins = (p: typeof base, a: string, b: string) => {
+    const A = resolveCombatant(p, a);
+    const B = resolveCombatant(p, b);
+    if (!A.ok || !B.ok) throw new Error();
+    return runDuelBatch({ a: A.value, b: B.value, rules: p.rules, skillsReadyAtStart: true }, 20261127, 2000).outcome.filter((o) => o === 0).length;
+  };
+
+  it("splitting into normal + true damage leaves every lower-armor matchup exactly unchanged", () => {
+    for (const [a, b] of [
+      ["sample-char-swordsman", "sample-char-assassin"],
+      ["sample-char-assassin", "sample-char-bandit"],
+    ])
+      expect(wins(fixed, a!, b!)).toBe(wins(base, a!, b!));
+  });
+
+  it("and moves Guardian vs Assassin from 100% into the 55–70% target", () => {
+    expect(wins(base, "sample-char-guardian", "sample-char-assassin")).toBe(2000);
+    const w = wins(fixed, "sample-char-guardian", "sample-char-assassin") / 2000;
+    expect(w > 0.55 && w < 0.7).toBe(true);
+  });
+});
