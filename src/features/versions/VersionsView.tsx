@@ -158,7 +158,21 @@ export function VersionsView() {
   );
 }
 
-const show = (v: unknown) => (Array.isArray(v) ? v.join(" → ") || "none" : typeof v === "object" && v !== null ? JSON.stringify(v) : String(v));
+/** Readable value for the diff: effects as "damage ×0.7", arrays joined, objects as key: value. */
+export function showDiffValue(v: unknown): string {
+  if (Array.isArray(v)) return v.length ? v.map(showDiffValue).join(", ") : "none";
+  if (v && typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    if (o.type === "damage") return `damage ×${o.multiplier}`;
+    if (o.type === "trueDamage") return `true damage ×${o.multiplier}`;
+    if (o.type === "armorBreak") return `armor break −${o.amount} DEF for ${o.duration}s`;
+    return Object.entries(o)
+      .map(([k, x]) => `${k}: ${showDiffValue(x)}`)
+      .join(", ");
+  }
+  return String(v);
+}
+const show = showDiffValue;
 
 function Changes({ changes }: { changes: FieldChange[] }) {
   return (

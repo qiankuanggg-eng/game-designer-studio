@@ -145,3 +145,14 @@ describe("export", () => {
     expect(j.summary.n).toBe(50);
   });
 });
+
+describe("diff display", () => {
+  it("renders effect changes readably (regression: showed [object Object])", async () => {
+    const { showDiffValue } = await import("@/features/versions/VersionsView");
+    expect(showDiffValue([{ type: "damage", multiplier: 0.7 }, { type: "trueDamage", multiplier: 0.7 }])).toBe("damage ×0.7, true damage ×0.7");
+    expect(showDiffValue([{ type: "armorBreak", amount: 20, duration: 4 }])).toBe("armor break −20 DEF for 4s");
+    expect(showDiffValue({ min: 0.4, max: 0.6 })).toBe("min: 0.4, max: 0.6");
+    expect(showDiffValue([])).toBe("none");
+    expect(showDiffValue(["Heartpiercer", "Shadow Needle"])).toBe("Heartpiercer, Shadow Needle");
+  });
+});
