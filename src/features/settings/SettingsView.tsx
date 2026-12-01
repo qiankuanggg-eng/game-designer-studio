@@ -9,6 +9,7 @@ import type { CombatRules, DamageFormula, Range } from "@/domain/types";
 import { issuesByField, validateBalance, validateRules } from "@/domain/validation";
 import { cn } from "@/lib/utils";
 import { useAppStore, useProject } from "@/store/context";
+import { currentLang, t, tx } from "@/i18n";
 
 /** Preview only — the real engine (M2) owns the authoritative calculation. */
 function previewDamage(rules: CombatRules, attack: number, multiplier: number, defense: number): number {
@@ -37,30 +38,32 @@ export function SettingsView() {
   const { updateRules, updateProjectMeta } = useAppStore((s) => s);
   const radioName = useId();
   const rules = project.rules;
-  const errs = issuesByField(validateRules(rules));
+  const errs = issuesByField(validateRules(rules), currentLang());
   const set = (patch: Partial<CombatRules>) => void updateRules(patch);
   const sampleDefs = [0, 20, 50, 100, 200];
 
   return (
     <div className="h-full overflow-y-auto">
-      <PageHeader title="Project Settings" description="Project details, combat rules used by every simulation, and optional balance targets." />
+      <PageHeader title={t("Project Settings")} description={t("Project details, combat rules used by every simulation, and optional balance targets.")} />
       <div className="flex max-w-4xl flex-col gap-8 p-6">
         <section aria-labelledby="details-h" className="flex flex-col gap-3">
           <h2 id="details-h" className="text-sm font-semibold">
-            Details
+            
+            {t("Details")}
           </h2>
           <TextField
-            label="Project name"
+            label={t("Project name")}
             value={project.name}
-            errors={project.name.trim() ? [] : ["Name is required."]}
+            errors={project.name.trim() ? [] : [t("Name is required.")]}
             onCommit={(name) => void updateProjectMeta({ name })}
           />
-          <TextAreaField label="Description" value={project.description} onCommit={(description) => void updateProjectMeta({ description })} />
+          <TextAreaField label={t("Description")} value={project.description} onCommit={(description) => void updateProjectMeta({ description })} />
         </section>
 
         <section aria-labelledby="formula-h" className="flex flex-col gap-3">
           <h2 id="formula-h" className="text-sm font-semibold">
-            Damage formula
+            
+            {t("Damage formula")}
           </h2>
           <div role="radiogroup" aria-labelledby="formula-h" className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {FORMULAS.map((f) => {
@@ -72,11 +75,11 @@ export function SettingsView() {
                 >
                   <span className="flex items-center gap-2 font-medium">
                     <input type="radio" name={radioName} value={f.id} checked={checked} onChange={() => set({ damageFormula: f.id })} className="size-4 accent-[var(--brand)]" />
-                    {f.name}
-                    {checked && <span className="ml-auto text-xs text-brand-text">Selected</span>}
+                    {tx(f.name)}
+                    {checked && <span className="ml-auto text-xs text-brand-text">{t("Selected")}</span>}
                   </span>
-                  <code className="rounded bg-muted px-2 py-1 text-xs">{f.formula}</code>
-                  <span className="text-sm text-muted-foreground">{f.note}</span>
+                  <code className="rounded bg-muted px-2 py-1 text-xs">{tx(f.formula)}</code>
+                  <span className="text-sm text-muted-foreground">{tx(f.note)}</span>
                 </label>
               );
             })}
@@ -84,22 +87,23 @@ export function SettingsView() {
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <NumberField
-              label="K (ratio formula)"
+              label={t("K (ratio formula)")}
               value={rules.ratioK}
               onCommit={(ratioK) => set({ ratioK })}
               errors={errs.ratioK ?? []}
-              hint={rules.damageFormula === "ratio" ? "Defense = K halves damage." : "Only used by the ratio formula."}
+              hint={rules.damageFormula === "ratio" ? t("Defense = K halves damage.") : t("Only used by the ratio formula.")}
             />
           </div>
 
           <div className="overflow-x-auto rounded-lg border border-border">
             <table className="w-full text-sm">
               <caption className="px-3 pt-3 text-left text-xs text-muted-foreground">
-                Preview: one hit with attack 100 and multiplier 1.0 (basic attack), before crits, using the selected formula.
+                
+                {t("Preview: one hit with attack 100 and multiplier 1.0 (basic attack), before crits, using the selected formula.")}
               </caption>
               <thead>
                 <tr className="text-muted-foreground">
-                  <th scope="row" className="px-3 py-2 text-left font-medium">Defense</th>
+                  <th scope="row" className="px-3 py-2 text-left font-medium">{t("Defense")}</th>
                   {sampleDefs.map((d) => (
                     <th key={d} scope="col" className="px-3 py-2 text-right font-medium tabular-nums">{d}</th>
                   ))}
@@ -107,7 +111,7 @@ export function SettingsView() {
               </thead>
               <tbody>
                 <tr>
-                  <th scope="row" className="px-3 py-2 text-left font-medium">Damage</th>
+                  <th scope="row" className="px-3 py-2 text-left font-medium">{t("Damage")}</th>
                   {sampleDefs.map((d) => (
                     <td key={d} className="px-3 py-2 text-right tabular-nums">{Math.round(previewDamage(rules, 100, 1, d) * 10) / 10}</td>
                   ))}
@@ -121,27 +125,30 @@ export function SettingsView() {
 
         <section aria-labelledby="unity-h" className="flex flex-col gap-2">
           <h2 id="unity-h" className="text-sm font-semibold">
-            Export for Unity <span className="ml-1 rounded bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground">Preview</span>
+            
+            {t("Export for Unity")} <span className="ml-1 rounded bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground">{t("Preview")}</span>
           </h2>
           <p className="text-sm text-muted-foreground">
-            JSON shaped for Unity's JsonUtility (characters with base and effective stats, skills, items, encounters, rules). Matching C# classes are in{" "}
-            <code className="rounded bg-muted px-1 text-xs">docs/unity/GdsData.cs</code> in the project repository; they have not been tested inside Unity yet. The regular project export (top bar) stays the format for re-importing here.
+            
+            {t("JSON shaped for Unity's JsonUtility (characters with base and effective stats, skills, items, encounters, rules). Matching C# classes are in")}{" "}
+            <code className="rounded bg-muted px-1 text-xs">{t("docs/unity/GdsData.cs")}</code> {t("in the project repository; they have not been tested inside Unity yet. The regular project export (top bar) stays the format for re-importing here.")}
           </p>
           <div>
             <Button variant="outline" size="sm" onClick={() => downloadText(unityFileName(project), JSON.stringify(toUnityExport(project), null, 2), "application/json")}>
-              <FileDown aria-hidden /> Export for Unity
+              <FileDown aria-hidden /> {t("Export for Unity")}
             </Button>
           </div>
         </section>
 
         <section aria-labelledby="limits-h" className="flex flex-col gap-3">
           <h2 id="limits-h" className="text-sm font-semibold">
-            Battle limits
+            
+            {t("Battle limits")}
           </h2>
-          <p className="text-sm text-muted-foreground">Prevent endless battles. A battle that hits either limit will be recorded as a draw, with the reason.</p>
+          <p className="text-sm text-muted-foreground">{t("Prevent endless battles. A battle that hits either limit will be recorded as a draw, with the reason.")}</p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <NumberField label="Max battle time (s)" value={rules.maxBattleTime} onCommit={(maxBattleTime) => set({ maxBattleTime })} errors={errs.maxBattleTime ?? []} suffix="s" />
-            <NumberField label="Max events" value={rules.maxEvents} onCommit={(maxEvents) => set({ maxEvents })} errors={errs.maxEvents ?? []} />
+            <NumberField label={t("Max battle time (s)")} value={rules.maxBattleTime} onCommit={(maxBattleTime) => set({ maxBattleTime })} errors={errs.maxBattleTime ?? []} suffix="s" />
+            <NumberField label={t("Max events")} value={rules.maxEvents} onCommit={(maxEvents) => set({ maxEvents })} errors={errs.maxEvents ?? []} />
           </div>
         </section>
       </div>
@@ -154,7 +161,7 @@ function BalanceTargetsSection() {
   const project = useProject();
   const updateBalance = useAppStore((s) => s.updateBalance);
   const b = project.balance;
-  const errs = issuesByField(validateBalance(b));
+  const errs = issuesByField(validateBalance(b), currentLang());
   const toggle = (label: string, on: boolean, setOn: (v: boolean) => void) => (
     <label className="flex items-center gap-2 text-sm">
       <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} className="size-4 accent-[var(--brand)]" />
@@ -163,43 +170,44 @@ function BalanceTargetsSection() {
   );
   const pctRange = (r: Range, field: "winRate", onChange: (r: Range) => void) => (
     <div className="grid grid-cols-2 gap-3 pl-6">
-      <NumberField label="Min (%)" value={Math.round(r.min * 1000) / 10} onCommit={(v) => onChange({ ...r, min: v / 100 })} errors={errs[field] ?? []} />
-      <NumberField label="Max (%)" value={Math.round(r.max * 1000) / 10} onCommit={(v) => onChange({ ...r, max: v / 100 })} />
+      <NumberField label={t("Min (%)")} value={Math.round(r.min * 1000) / 10} onCommit={(v) => onChange({ ...r, min: v / 100 })} errors={errs[field] ?? []} />
+      <NumberField label={t("Max (%)")} value={Math.round(r.max * 1000) / 10} onCommit={(v) => onChange({ ...r, max: v / 100 })} />
     </div>
   );
   return (
     <section aria-labelledby="balance-h" className="flex flex-col gap-3">
       <h2 id="balance-h" className="text-sm font-semibold">
-        Balance targets
+        
+        {t("Balance targets")}
       </h2>
       <p className="text-sm text-muted-foreground">
-        Optional. Analytics only gives balance hints against targets you set here or per matchup — nothing is assumed (50% is not treated as optimal, since some
-        matchups are meant to be counters). Matchup-specific targets are set from the Analytics page and override the default.
+        
+        {t("Optional. Analytics only gives balance hints against targets you set here or per matchup — nothing is assumed (50% is not treated as optimal, since some matchups are meant to be counters). Matchup-specific targets are set from the Analytics page and override the default.")}
       </p>
-      {toggle("Default win-rate target for side A", b.winRate !== null, (on) => void updateBalance({ winRate: on ? { min: 0.45, max: 0.55 } : null }))}
+      {toggle(t("Default win-rate target for side A"), b.winRate !== null, (on) => void updateBalance({ winRate: on ? { min: 0.45, max: 0.55 } : null }))}
       {b.winRate && pctRange(b.winRate, "winRate", (winRate) => void updateBalance({ winRate }))}
-      {toggle("Maximum draw rate", b.maxDrawRate !== null, (on) => void updateBalance({ maxDrawRate: on ? 0.05 : null }))}
+      {toggle(t("Maximum draw rate"), b.maxDrawRate !== null, (on) => void updateBalance({ maxDrawRate: on ? 0.05 : null }))}
       {b.maxDrawRate !== null && (
         <div className="grid grid-cols-2 gap-3 pl-6">
-          <NumberField label="Max draws (%)" value={Math.round(b.maxDrawRate * 1000) / 10} onCommit={(v) => void updateBalance({ maxDrawRate: v / 100 })} errors={errs.maxDrawRate ?? []} />
+          <NumberField label={t("Max draws (%)")} value={Math.round(b.maxDrawRate * 1000) / 10} onCommit={(v) => void updateBalance({ maxDrawRate: v / 100 })} errors={errs.maxDrawRate ?? []} />
         </div>
       )}
-      {toggle("Mean battle duration", b.durationS !== null, (on) => void updateBalance({ durationS: on ? { min: 8, max: 30 } : null }))}
+      {toggle(t("Mean battle duration"), b.durationS !== null, (on) => void updateBalance({ durationS: on ? { min: 8, max: 30 } : null }))}
       {b.durationS && (
         <div className="grid grid-cols-2 gap-3 pl-6">
-          <NumberField label="Min (s)" value={b.durationS.min} onCommit={(v) => void updateBalance({ durationS: { ...b.durationS!, min: v } })} errors={errs.durationS ?? []} suffix="s" />
-          <NumberField label="Max (s)" value={b.durationS.max} onCommit={(v) => void updateBalance({ durationS: { ...b.durationS!, max: v } })} suffix="s" />
+          <NumberField label={t("Min (s)")} value={b.durationS.min} onCommit={(v) => void updateBalance({ durationS: { ...b.durationS!, min: v } })} errors={errs.durationS ?? []} suffix="s" />
+          <NumberField label={t("Max (s)")} value={b.durationS.max} onCommit={(v) => void updateBalance({ durationS: { ...b.durationS!, max: v } })} suffix="s" />
         </div>
       )}
       {b.matchups.length > 0 && (
         <div className="rounded-md border border-border bg-card p-3 text-sm">
-          <p className="mb-1 font-medium">Matchup targets ({b.matchups.length})</p>
+          <p className="mb-1 font-medium">{t("Matchup targets ({n})", { n: b.matchups.length })}</p>
           <ul className="flex flex-col gap-0.5 text-muted-foreground">
             {b.matchups.map((m) => {
               const name = (id: string) => project.characters.find((c) => c.id === id)?.name ?? "?";
               return (
                 <li key={`${m.aId}-${m.bId}`}>
-                  {name(m.aId)} vs {name(m.bId)}: {Math.round(m.winRate.min * 100)}–{Math.round(m.winRate.max * 100)}%{m.note ? ` — ${m.note}` : ""}
+                  {name(m.aId)} {t("vs")} {name(m.bId)}: {Math.round(m.winRate.min * 100)}–{Math.round(m.winRate.max * 100)}%{m.note ? ` — ${m.note}` : ""}
                 </li>
               );
             })}

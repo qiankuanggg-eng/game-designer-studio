@@ -1,6 +1,7 @@
 import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { t, tx } from "@/i18n";
 
 export type SortDir = "asc" | "desc";
 
@@ -52,7 +53,7 @@ export function DataTable<T extends { id: string }, K extends string>({
 
   return (
     <table className="w-full border-separate border-spacing-0 text-sm">
-      <caption className="sr-only">{caption}. Use the arrow keys to move between rows.</caption>
+      <caption className="sr-only">{caption}{t(". Use the arrow keys to move between rows.")}</caption>
       <thead className="sticky top-0 z-10 bg-background">
         <tr>
           {columns.map((c) => {
@@ -70,22 +71,23 @@ export function DataTable<T extends { id: string }, K extends string>({
                     onClick={() => onSort(c.sortKey!)}
                     className={cn("inline-flex items-center gap-1 rounded-sm hover:text-foreground", active && "text-foreground", c.align === "right" && "flex-row-reverse")}
                   >
-                    {c.label}
+                    {tx(c.label)}
                     {active ? (
                       sortDir === "asc" ? <ArrowUp className="size-3.5" aria-hidden /> : <ArrowDown className="size-3.5" aria-hidden />
                     ) : (
                       <ArrowUpDown className="size-3.5 opacity-50" aria-hidden />
                     )}
-                    <span className="sr-only">{active ? `, sorted ${sortDir === "asc" ? "ascending" : "descending"}` : ", sort"}</span>
+                    <span className="sr-only">{active ? t(", sorted {v}", { v: sortDir === "asc" ? t("ascending") : t("descending") }) : t(", sort")}</span>
                   </button>
                 ) : (
-                  c.label
+                  tx(c.label)
                 )}
               </th>
             );
           })}
           <th scope="col" className="border-b border-border px-3 py-2 text-right font-medium text-muted-foreground">
-            Issues
+            
+            {t("Issues")}
           </th>
         </tr>
       </thead>
@@ -112,7 +114,7 @@ export function DataTable<T extends { id: string }, K extends string>({
               {columns.map((c, i) => (
                 <td key={c.id} className={cn("border-b border-border/60 px-3 py-2", c.align === "right" && "text-right tabular-nums", c.className)}>
                   {i === 0 ? (
-                    <button type="button" data-row-select aria-pressed={selected} aria-label={`Select ${rowLabel(row)}`} className="w-full truncate text-left font-medium" onClick={(e) => { e.stopPropagation(); onSelect(row.id); }}>
+                    <button type="button" data-row-select aria-pressed={selected} aria-label={t("Select {row}", { row: rowLabel(row) })} className="w-full truncate text-left font-medium" onClick={(e) => { e.stopPropagation(); onSelect(row.id); }}>
                       {c.render(row)}
                     </button>
                   ) : (
@@ -125,12 +127,12 @@ export function DataTable<T extends { id: string }, K extends string>({
                   <span className="inline-flex items-center gap-1 text-destructive">
                     <AlertTriangle className="size-3.5" aria-hidden />
                     {issues}
-                    <span className="sr-only"> validation issue{issues === 1 ? "" : "s"}</span>
+                    <span className="sr-only"> {issues === 1 ? t("validation issue") : t("validation issues")}</span>
                   </span>
                 ) : (
                   <span className="text-muted-foreground">
                     <span aria-hidden>—</span>
-                    <span className="sr-only">None</span>
+                    <span className="sr-only">{t("None")}</span>
                   </span>
                 )}
               </td>

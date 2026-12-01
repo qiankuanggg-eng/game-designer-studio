@@ -52,6 +52,7 @@ docs/             ROADMAP (decisions, verification log), PRODUCT_SPEC, DESIGN_SY
 - Every displayed rate carries n and a Wilson interval; hints compare only against designer-set targets.
 - A cancelled simulation is stored with `isComplete: false` and must be labelled incomplete wherever it's shown.
 - Views selecting derived lists from the store must memoise (`useMemo`) — never filter inside a Zustand selector.
+- **UI text is bilingual (English / 简体中文).** Wrap every visible string in `t("English text", { params })` from `@/i18n` and add the Chinese to `src/i18n/zh.ts` (a missing key fails `tsc`). Use whole-sentence templates with `{placeholders}`, never concatenated fragments. Module-level constants stay English and are rendered with `tx()`. Domain/engine code returns `msg()` descriptors, not translated strings. Never translate stored project data.
 
 ## Design tokens
 bg `#111318` · surface `#1B1E26` · accent `#8B5CF6` · text `#F1F2F5` · muted `#9297A5` · 8px spacing grid.

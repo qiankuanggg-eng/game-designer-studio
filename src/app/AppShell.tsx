@@ -33,6 +33,8 @@ import { useAppStore } from "@/store/context";
 import { ExportButton, ImportButton } from "./ImportExport";
 import { navigate, routeHref, type View } from "./router";
 import { SaveStatus } from "./SaveStatus";
+import { t, tx } from "@/i18n";
+import { LanguageSwitch } from "./LanguageSwitch";
 
 interface NavItem {
   view: View;
@@ -62,7 +64,8 @@ export function AppShell({ view, children }: { view: View; children: ReactNode }
         href="#main"
         className="sr-only z-50 rounded-md bg-primary px-3 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
       >
-        Skip to content
+        
+        {t("Skip to content")}
       </a>
       <TopBar />
       <Sidebar view={view} />
@@ -80,23 +83,23 @@ function TopBar() {
 
   return (
     <header className="col-span-2 flex items-center gap-3 border-b border-border bg-sidebar px-4">
-      <a href={routeHref({ view: "workspace" })} className="flex items-center gap-2 rounded-md pr-2 font-semibold" title="Go to Workspace">
+      <a href={routeHref({ view: "workspace" })} className="flex items-center gap-2 rounded-md pr-2 font-semibold" title={t("Go to Workspace")}>
         <span className="grid size-7 place-items-center rounded-md bg-primary text-xs font-bold text-primary-foreground" aria-hidden>
           GD
         </span>
-        <span className="sr-only text-sm lg:not-sr-only">Game Designer Studio</span>
+        <span className="sr-only text-sm lg:not-sr-only">{t("Game Designer Studio")}</span>
       </a>
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" className="max-w-72" aria-label={`Current project: ${current?.name ?? "none"}. Switch project`}>
-            <span className="truncate">{current?.name ?? "No project open"}</span>
+          <Button variant="outline" size="sm" className="max-w-72" aria-label={t("Current project: {v}. Switch project", { v: current?.name ?? t("none") })}>
+            <span className="truncate">{current?.name ?? t("No project open")}</span>
             <ChevronDown aria-hidden />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-72">
-          <DropdownMenuLabel>Switch project</DropdownMenuLabel>
-          {projects.length === 0 && <DropdownMenuItem disabled>No projects yet</DropdownMenuItem>}
+          <DropdownMenuLabel>{t("Switch project")}</DropdownMenuLabel>
+          {projects.length === 0 && <DropdownMenuItem disabled>{t("No projects yet")}</DropdownMenuItem>}
           {projects.map((p) => (
             <DropdownMenuItem
               key={p.id}
@@ -106,29 +109,32 @@ function TopBar() {
               }}
             >
               <span className="truncate">{p.name}</span>
-              {p.id === current?.id && <span className="ml-auto text-xs text-muted-foreground">Open</span>}
+              {p.id === current?.id && <span className="ml-auto text-xs text-muted-foreground">{t("Open")}</span>}
             </DropdownMenuItem>
           ))}
           <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => navigate({ view: "workspace" })}>All projects…</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => navigate({ view: "workspace" })}>{t("All projects…")}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
 
       {current?.isSample && (
         <Badge variant="outline" className="border-brand text-brand-text">
-          Demo data · editable
+          
+          {t("Demo data · editable")}
         </Badge>
       )}
 
       <div className="ml-auto flex items-center gap-2">
+        <LanguageSwitch />
         <UndoRedo />
         <SaveStatus />
         <div className="mx-1 h-6 w-px bg-border" aria-hidden />
         <ImportButton />
         <ExportButton />
-        <Button size="sm" disabled={!current} title={current ? "Open the Combat Lab" : "Open a project first"} onClick={() => navigate({ view: "combat" })}>
+        <Button size="sm" disabled={!current} title={current ? t("Open the Combat Lab") : t("Open a project first")} onClick={() => navigate({ view: "combat" })}>
           <Play aria-hidden />
-          Run simulation
+          
+          {t("Run simulation")}
         </Button>
       </div>
     </header>
@@ -138,7 +144,7 @@ function TopBar() {
 function Sidebar({ view }: { view: View }) {
   const hasProject = useAppStore((s) => s.current !== null);
   return (
-    <nav aria-label="Modules" className="flex min-h-0 flex-col gap-6 overflow-y-auto border-r border-border bg-sidebar px-3 py-4">
+    <nav aria-label={t("Modules")} className="flex min-h-0 flex-col gap-6 overflow-y-auto border-r border-border bg-sidebar px-3 py-4">
       <ul className="flex flex-col gap-0.5">
         {LIVE.map((item) => {
           const disabled = item.needsProject && !hasProject;
@@ -150,11 +156,11 @@ function Sidebar({ view }: { view: View }) {
                 <span
                   className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-muted-foreground/70"
                   aria-disabled="true"
-                  title="Open a project first"
+                  title={t("Open a project first")}
                 >
                   <Icon className="size-4" aria-hidden />
-                  {item.label}
-                  <span className="sr-only"> (open a project first)</span>
+                  {tx(item.label)}
+                  <span className="sr-only"> {t("(open a project first)")}</span>
                 </span>
               ) : (
                 <a
@@ -166,14 +172,14 @@ function Sidebar({ view }: { view: View }) {
                   )}
                 >
                   <Icon className={cn("size-4", active ? "text-brand" : "text-muted-foreground")} aria-hidden />
-                  {item.label}
+                  {tx(item.label)}
                 </a>
               )}
             </li>
           );
         })}
       </ul>
-      {!hasProject && <p className="px-2.5 text-xs text-muted-foreground">Open or create a project in the Workspace to edit it.</p>}
+      {!hasProject && <p className="px-2.5 text-xs text-muted-foreground">{t("Open or create a project in the Workspace to edit it.")}</p>}
 
     </nav>
   );
@@ -184,11 +190,11 @@ const MOD = isMac ? "⌘" : "Ctrl+";
 
 export function runUndo(undo: () => string | null) {
   const label = undo();
-  if (label) toast(`Undid: ${label}`);
+  if (label) toast(t("Undid: {label}", { label: label }));
 }
 export function runRedo(redo: () => string | null) {
   const label = redo();
-  if (label) toast(`Redid: ${label}`);
+  if (label) toast(t("Redid: {label}", { label: label }));
 }
 
 function UndoRedo() {
@@ -200,15 +206,15 @@ function UndoRedo() {
   const u = past.at(-1)?.label;
   const r = future.at(-1)?.label;
   return (
-    <div className="flex items-center" role="group" aria-label="History">
+    <div className="flex items-center" role="group" aria-label={t("History")}>
       <Button
         variant="ghost"
         size="icon-sm"
         disabled={!u}
         onClick={() => runUndo(undo)}
-        aria-label={u ? `Undo: ${u}` : "Undo (nothing to undo)"}
+        aria-label={u ? t("Undo: {u}", { u: u }) : t("Undo (nothing to undo)")}
         aria-keyshortcuts={isMac ? "Meta+Z" : "Control+Z"}
-        title={u ? `Undo: ${u} (${MOD}Z)` : "Nothing to undo"}
+        title={u ? t("Undo: {u} ({MOD}Z)", { u: u, MOD: MOD }) : t("Nothing to undo")}
         data-testid="undo"
       >
         <Undo2 aria-hidden />
@@ -218,9 +224,9 @@ function UndoRedo() {
         size="icon-sm"
         disabled={!r}
         onClick={() => runRedo(redo)}
-        aria-label={r ? `Redo: ${r}` : "Redo (nothing to redo)"}
+        aria-label={r ? t("Redo: {r}", { r: r }) : t("Redo (nothing to redo)")}
         aria-keyshortcuts={isMac ? "Meta+Shift+Z" : "Control+Shift+Z Control+Y"}
-        title={r ? `Redo: ${r} (${MOD}${isMac ? "⇧Z" : "Shift+Z"})` : "Nothing to redo"}
+        title={r ? t("Redo: {r} ({MOD}{v})", { r: r, MOD: MOD, v: isMac ? "⇧Z" : "Shift+Z" }) : t("Nothing to redo")}
         data-testid="redo"
       >
         <Redo2 aria-hidden />

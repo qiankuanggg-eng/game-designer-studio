@@ -1,6 +1,7 @@
 import { AlertTriangle, Loader2, type LucideIcon } from "lucide-react";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 
 export function EmptyState({
   icon: Icon,
@@ -42,7 +43,8 @@ export function ErrorState({ title, message, onRetry }: { title: string; message
       <p className="text-sm text-foreground">{message}</p>
       {onRetry && (
         <Button variant="outline" size="sm" onClick={onRetry}>
-          Try again
+          
+          {t("Try again")}
         </Button>
       )}
     </div>
@@ -59,15 +61,15 @@ export class ViewErrorBoundary extends Component<{ children: ReactNode; resetKey
     if (prev.resetKey !== this.props.resetKey && this.state.error) this.setState({ error: null });
   }
   override componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error("View crashed", error, info.componentStack);
+    console.error(t("View crashed"), error, info.componentStack);
   }
   override render() {
     if (this.state.error)
       return (
         <div className="p-6">
           <ErrorState
-            title="This view hit an error"
-            message={`${this.state.error.message} Your data is safe — it is saved separately. Try again, or switch to another view.`}
+            title={t("This view hit an error")}
+            message={t("{message} Your data is safe — it is saved separately. Try again, or switch to another view.", { message: this.state.error.message })}
             onRetry={() => this.setState({ error: null })}
           />
         </div>

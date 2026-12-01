@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAppStore } from "@/store/context";
 import { AppShell, runRedo, runUndo } from "./AppShell";
 import { navigate, useRoute, type View } from "./router";
+import { t, tx, useHtmlLang, useLangStore } from "@/i18n";
 
 // Views are code-split: each loads on first visit, keeping the initial bundle small.
 const AnalyticsView = lazy(() => import("@/features/analytics/AnalyticsView").then((m) => ({ default: m.AnalyticsView })));
@@ -65,9 +66,11 @@ export function App() {
       window.removeEventListener("beforeunload", onBeforeUnload);
     };
   }, [flushSave]);
+  const lang = useLangStore((s) => s.lang);
+  useHtmlLang();
   useEffect(() => {
-    document.title = `${TITLES[route.view]} · Game Designer Studio`;
-  }, [route.view]);
+    document.title = t("{v} · Game Designer Studio", { v: tx(TITLES[route.view]) });
+  }, [route.view, lang]);
 
   // Undo / redo shortcuts. Inside text fields the browser's own text undo applies instead.
   const undo = useAppStore((s) => s.undo);
@@ -93,7 +96,7 @@ export function App() {
   if (status === "loading")
     return (
       <div className="grid h-dvh place-items-center bg-background">
-        <LoadingState label="Loading your projects…" />
+        <LoadingState label={t("Loading your projects…")} />
       </div>
     );
   if (status === "error")
@@ -101,19 +104,21 @@ export function App() {
       <div className="grid h-dvh place-items-center bg-background p-6">
         <div className="max-w-lg">
           <ErrorState
-            title="Couldn't open local storage"
-            message={`${loadError ?? "Unknown error."} Game Designer Studio keeps projects in this browser's IndexedDB. Private browsing or blocked site storage can prevent it from opening.`}
+            title={t("Couldn't open local storage")}
+            message={t("{v} Game Designer Studio keeps projects in this browser's IndexedDB. Private browsing or blocked site storage can prevent it from opening.", { v: loadError ?? t("Unknown error.") })}
             onRetry={() => void init()}
           />
         </div>
       </div>
     );
 
+  // Switching language remounts the view tree so every label re-renders in the new language.
+  // Project data, open project, route and runs live in the store/URL and are unaffected.
   return (
-    <TooltipProvider>
+    <TooltipProvider key={lang}>
       <AppShell view={route.view}>
         <ViewErrorBoundary resetKey={route.view}>
-          <Suspense fallback={<LoadingState label={`Loading ${TITLES[route.view]}…`} />}>
+          <Suspense fallback={<LoadingState label={t("Loading {v}…", { v: tx(TITLES[route.view]) })} />}>
             <ProjectGate view={route.view} />
           </Suspense>
         </ViewErrorBoundary>
@@ -127,12 +132,13 @@ function ProjectGate({ view }: { view: View }) {
   const hasProject = useAppStore((s) => s.current !== null);
   const opening = useAppStore((s) => s.opening);
   if (view === "workspace") return <WorkspaceView />;
-  if (opening) return <LoadingState label="Opening project…" />;
+  if (opening) return <LoadingState label={t("Opening project…")} />;
   if (!hasProject)
     return (
       <div className="p-6">
-        <EmptyState icon={FolderOpen} title="No project open" actions={<Button onClick={() => navigate({ view: "workspace" })}>Go to Workspace</Button>}>
-          Open or create a project in the Workspace to use {TITLES[view]}.
+        <EmptyState icon={FolderOpen} title={t("No project open")} actions={<Button onClick={() => navigate({ view: "workspace" })}>{t("Go to Workspace")}</Button>}>
+          
+          {t("Open or create a project in the Workspace to use {v}.", { v: tx(TITLES[view]) })}
         </EmptyState>
       </div>
     );

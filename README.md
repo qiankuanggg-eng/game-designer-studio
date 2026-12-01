@@ -11,6 +11,8 @@ Developed and maintained by @qiankuanggg-eng.
 ![Dashboard](docs/screenshots/final/02-dashboard.png)
 
 > Runs entirely in your browser. No account, no server, no tracking. Projects live in IndexedDB; export JSON to back them up.
+>
+> **English / 中文** — switch the interface language from the top bar (it follows your browser language on first visit). Switching never changes your saved data; the sample project is created in the language active at that moment. ([Chinese UI screenshot](docs/screenshots/final/zh-combat-lab.png))
 
 ## What it does
 

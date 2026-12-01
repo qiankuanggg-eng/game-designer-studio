@@ -10,6 +10,7 @@ import { isEncounterRun } from "@/engine/run";
 import { useAppStore, useProject } from "@/store/context";
 import { modsSummary } from "../equipment/EquipmentView";
 import { ciText, Histogram, IncompleteBanner, pct } from "../sim/results";
+import { t } from "@/i18n";
 
 /**
  * Economy loop: gold comes from clearing encounter waves (sources) and is
@@ -27,10 +28,11 @@ export function EconomyView() {
   if (!run || !s)
     return (
       <div className="h-full overflow-y-auto">
-        <PageHeader title="Economy" description="Gold sources (wave rewards) vs sinks (item costs), from simulated encounter runs." />
+        <PageHeader title={t("Economy")} description={t("Gold sources (wave rewards) vs sinks (item costs), from simulated encounter runs.")} />
         <div className="p-6">
-          <EmptyState icon={Coins} title="No encounter runs yet" actions={<Button onClick={() => navigate({ view: "encounters" })}>Go to Encounters</Button>}>
-            The economy is computed from how much gold heroes actually earn. Run an encounter simulation first; its waves are the gold sources and your items are the sinks.
+          <EmptyState icon={Coins} title={t("No encounter runs yet")} actions={<Button onClick={() => navigate({ view: "encounters" })}>{t("Go to Encounters")}</Button>}>
+            
+            {t("The economy is computed from how much gold heroes actually earn. Run an encounter simulation first; its waves are the gold sources and your items are the sinks.")}
           </EmptyState>
         </div>
       </div>
@@ -41,12 +43,13 @@ export function EconomyView() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <PageHeader title="Economy" description="Gold sources (wave rewards) vs sinks (item costs). Numbers come from the per-run gold of a saved encounter simulation." />
+      <PageHeader title={t("Economy")} description={t("Gold sources (wave rewards) vs sinks (item costs). Numbers come from the per-run gold of a saved encounter simulation.")} />
       <div className="flex flex-col gap-6 p-6">
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="econ-run" className="text-xs text-muted-foreground">
-              Encounter run
+              
+              {t("Encounter run")}
             </Label>
             <Select value={run.id} onValueChange={setRunId}>
               <SelectTrigger id="econ-run" className="w-[28rem] max-w-full">
@@ -55,25 +58,26 @@ export function EconomyView() {
               <SelectContent>
                 {runs.map((r) => (
                   <SelectItem key={r.id} value={r.id}>
-                    {r.config.encounterName} · {r.config.heroName} · {r.completed.toLocaleString()} runs · seed {r.config.masterSeed}
-                    {r.isComplete ? "" : " · incomplete"}
+                    {r.config.encounterName} · {r.config.heroName} · {t("{n} runs · seed {seed}", { n: r.completed.toLocaleString(), seed: r.config.masterSeed })}
+                    {r.isComplete ? "" : t(" · incomplete")}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
           <p className="text-xs text-muted-foreground">
-            Hero stats are frozen as they were at run time (including equipment). To see how an item changes earnings, equip it and run the encounter again.
+            
+            {t("Hero stats are frozen as they were at run time (including equipment). To see how an item changes earnings, equip it and run the encounter again.")}
           </p>
         </div>
         <IncompleteBanner run={run} />
 
         <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4">
           {[
-            ["Mean gold per run", s.meanGold.toFixed(1), `median ${s.medianGold}`],
-            ["Max gold per run", `${totalPossible}`, "if every wave is cleared"],
-            ["Full clear", pct(s.fullClear.p), `95%: ${ciText(s.fullClear.ci)}`],
-            ["Runs (n)", s.n.toLocaleString(), `seed ${run.config.masterSeed}`],
+            [t("Mean gold per run"), s.meanGold.toFixed(1), t("median {medianGold}", { medianGold: s.medianGold })],
+            [t("Max gold per run"), `${totalPossible}`, t("if every wave is cleared")],
+            [t("Full clear"), pct(s.fullClear.p), `95%: ${ciText(s.fullClear.ci)}`],
+            [t("Runs (n)"), s.n.toLocaleString(), t("seed {masterSeed}", { masterSeed: run.config.masterSeed })],
           ].map(([l, v, h]) => (
             <div key={l} className="rounded-md border border-border bg-card p-3">
               <dt className="text-xs text-muted-foreground">{l}</dt>
@@ -86,16 +90,17 @@ export function EconomyView() {
         <div className="grid grid-cols-1 gap-4 2xl:grid-cols-2">
           <section aria-labelledby="src-h" className="rounded-lg border border-border bg-card p-4">
             <h2 id="src-h" className="mb-2 text-sm font-semibold">
-              Sources — wave rewards
+              
+              {t("Sources — wave rewards")}
             </h2>
             <table className="w-full text-sm">
-              <caption className="sr-only">Expected gold contributed by each wave</caption>
+              <caption className="sr-only">{t("Expected gold contributed by each wave")}</caption>
               <thead className="text-muted-foreground">
                 <tr>
-                  <th scope="col" className="py-1.5 text-left font-medium">Wave</th>
-                  <th scope="col" className="py-1.5 text-right font-medium">Reward</th>
-                  <th scope="col" className="py-1.5 text-right font-medium">Cleared in</th>
-                  <th scope="col" className="py-1.5 text-right font-medium">Expected gold / run</th>
+                  <th scope="col" className="py-1.5 text-left font-medium">{t("Wave")}</th>
+                  <th scope="col" className="py-1.5 text-right font-medium">{t("Reward")}</th>
+                  <th scope="col" className="py-1.5 text-right font-medium">{t("Cleared in")}</th>
+                  <th scope="col" className="py-1.5 text-right font-medium">{t("Expected gold / run")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -105,7 +110,7 @@ export function EconomyView() {
                       {i + 1}. {w.name}
                     </th>
                     <td className="py-1.5 text-right tabular-nums">{w.reward}g</td>
-                    <td className="py-1.5 text-right tabular-nums">{pct(w.survival.p)} of runs</td>
+                    <td className="py-1.5 text-right tabular-nums">{t("{p} of runs", { p: pct(w.survival.p) })}</td>
                     <td className="py-1.5 text-right tabular-nums">{(w.reward * w.survival.p).toFixed(1)}g</td>
                   </tr>
                 ))}
@@ -113,32 +118,35 @@ export function EconomyView() {
               <tfoot>
                 <tr className="border-t border-border">
                   <th scope="row" className="py-1.5 text-left font-medium" colSpan={3}>
-                    Total
+                    
+                    {t("Total")}
                   </th>
                   <td className="py-1.5 text-right font-semibold tabular-nums">{s.meanGold.toFixed(1)}g</td>
                 </tr>
               </tfoot>
             </table>
-            <p className="mt-2 text-xs text-muted-foreground">Rewards from waves few heroes reach contribute little gold, however large they are.</p>
+            <p className="mt-2 text-xs text-muted-foreground">{t("Rewards from waves few heroes reach contribute little gold, however large they are.")}</p>
           </section>
 
           <section aria-labelledby="sink-h" className="rounded-lg border border-border bg-card p-4">
             <h2 id="sink-h" className="mb-2 text-sm font-semibold">
-              Sinks — item costs
+              
+              {t("Sinks — item costs")}
             </h2>
             {items.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                No items yet. <a className="text-brand-text underline" href={routeHref({ view: "equipment" })}>Create items in Equipment</a> to see how long they take to afford.
+                
+                {t("No items yet.")} <a className="text-brand-text underline" href={routeHref({ view: "equipment" })}>{t("Create items in Equipment")}</a> {t("to see how long they take to afford.")}
               </p>
             ) : (
               <table className="w-full text-sm">
-                <caption className="sr-only">How many runs it takes to afford each item</caption>
+                <caption className="sr-only">{t("How many runs it takes to afford each item")}</caption>
                 <thead className="text-muted-foreground">
                   <tr>
-                    <th scope="col" className="py-1.5 text-left font-medium">Item</th>
-                    <th scope="col" className="py-1.5 text-right font-medium">Cost</th>
-                    <th scope="col" className="py-1.5 text-right font-medium">Expected runs to afford</th>
-                    <th scope="col" className="py-1.5 text-right font-medium">One run is enough</th>
+                    <th scope="col" className="py-1.5 text-left font-medium">{t("Item")}</th>
+                    <th scope="col" className="py-1.5 text-right font-medium">{t("Cost")}</th>
+                    <th scope="col" className="py-1.5 text-right font-medium">{t("Expected runs to afford")}</th>
+                    <th scope="col" className="py-1.5 text-right font-medium">{t("One run is enough")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -153,7 +161,7 @@ export function EconomyView() {
                           <span className="block text-xs text-muted-foreground">{modsSummary(it.mods)}</span>
                         </th>
                         <td className="py-1.5 text-right tabular-nums">{it.cost}g</td>
-                        <td className="py-1.5 text-right font-semibold tabular-nums">{Number.isFinite(a.expectedRuns) ? `≈ ${a.expectedRuns.toFixed(1)}` : "never (no gold earned)"}</td>
+                        <td className="py-1.5 text-right font-semibold tabular-nums">{Number.isFinite(a.expectedRuns) ? `≈ ${a.expectedRuns.toFixed(1)}` : t("never (no gold earned)")}</td>
                         <td className="py-1.5 text-right tabular-nums">
                           {pct(a.pSingleRun.p)} <span className="text-xs text-muted-foreground">({ciText(a.pSingleRun.ci)})</span>
                         </td>
@@ -167,18 +175,18 @@ export function EconomyView() {
         </div>
 
         <div className="rounded-lg border border-border bg-card p-4">
-          <Histogram title="Gold earned per run" values={run.batch.gold} unit="gold" format={(v) => v.toFixed(0)} />
+          <Histogram title={t("Gold earned per run")} values={run.batch.gold} unit={t("gold")} format={(v) => v.toFixed(0)} />
         </div>
 
         <details className="rounded-md border border-border bg-background p-3 text-sm">
           <summary className="flex cursor-pointer items-center gap-1.5 font-medium">
-            <Info className="size-4 text-brand" aria-hidden /> How these numbers are calculated
+            <Info className="size-4 text-brand" aria-hidden /> {t("How these numbers are calculated")}
           </summary>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
-            <li>Each run earns the reward of every wave it clears; a run ends at the first lost or drawn wave.</li>
-            <li><strong className="text-foreground">Expected gold per wave</strong> = reward × share of all runs that cleared it. The total equals the mean gold per run.</li>
-            <li><strong className="text-foreground">Expected runs to afford</strong> = item cost ÷ mean gold per run. It assumes the hero's results stay the same between runs (no gear bought on the way).</li>
-            <li><strong className="text-foreground">One run is enough</strong> = share of runs that alone earned at least the item's cost, with a 95% Wilson interval.</li>
+            <li>{t("Each run earns the reward of every wave it clears; a run ends at the first lost or drawn wave.")}</li>
+            <li><strong className="text-foreground">{t("Expected gold per wave")}</strong> {t("= reward × share of all runs that cleared it. The total equals the mean gold per run.")}</li>
+            <li><strong className="text-foreground">{t("Expected runs to afford")}</strong> {t("= item cost ÷ mean gold per run. It assumes the hero's results stay the same between runs (no gear bought on the way).")}</li>
+            <li><strong className="text-foreground">{t("One run is enough")}</strong> {t("= share of runs that alone earned at least the item's cost, with a 95% Wilson interval.")}</li>
           </ul>
         </details>
       </div>

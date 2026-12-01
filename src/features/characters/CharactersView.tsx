@@ -12,6 +12,7 @@ import type { Character } from "@/domain/types";
 import { validateCharacter } from "@/domain/validation";
 import { useAppStore, useProject } from "@/store/context";
 import { CharacterInspector } from "./CharacterInspector";
+import { t } from "@/i18n";
 
 const ALL = "__all";
 const pct = (v: number) => `${Math.round(v * 1000) / 10}%`;
@@ -40,7 +41,7 @@ export function CharactersView() {
   const select = (id: string) => navigate({ view: "characters", id }, { replace: true });
 
   const columns: Column<Character, CharacterSortKey>[] = [
-    { id: "name", label: "Name", sortKey: "name", className: "max-w-48", render: (c) => c.name || <span className="text-muted-foreground italic">Unnamed</span> },
+    { id: "name", label: "Name", sortKey: "name", className: "max-w-48", render: (c) => c.name || <span className="text-muted-foreground italic">{t("Unnamed")}</span> },
     { id: "class", label: "Class", sortKey: "class", render: (c) => c.class || <span className="text-muted-foreground">—</span> },
     { id: "level", label: "Lv", sortKey: "level", align: "right", render: (c) => c.level },
     { id: "hp", label: "HP", sortKey: "hp", align: "right", render: (c) => c.hp },
@@ -52,7 +53,7 @@ export function CharactersView() {
   ];
 
   const create = () => {
-    const r = addCharacter({ name: "New Character" });
+    const r = addCharacter({ name: t("New Character") });
     if (r.ok) select(r.value);
     else toast.error(r.errors.join(" "));
   };
@@ -60,27 +61,27 @@ export function CharactersView() {
 
   return (
     <div className="flex h-full min-h-0">
-      <section className="flex min-w-0 flex-1 flex-col" aria-label="Characters list">
+      <section className="flex min-w-0 flex-1 flex-col" aria-label={t("Characters list")}>
         <PageHeader
-          title="Characters"
-          description="Combatant stats. Select a row to edit it in the Inspector."
+          title={t("Characters")}
+          description={t("Combatant stats. Select a row to edit it in the Inspector.")}
           actions={
             <Button size="sm" onClick={create}>
-              <Plus aria-hidden /> New character
+              <Plus aria-hidden /> {t("New character")}
             </Button>
           }
         />
         <div className="flex flex-wrap items-center gap-2 border-b border-border px-6 py-3">
           <div className="relative w-64">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <Input type="search" placeholder="Search name, class, notes" aria-label="Search characters" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-8" />
+            <Input type="search" placeholder={t("Search name, class, notes")} aria-label={t("Search characters")} value={search} onChange={(e) => setSearch(e.target.value)} className="pl-8" />
           </div>
           <Select value={classFilter} onValueChange={setClassFilter}>
-            <SelectTrigger aria-label="Filter by class" className="w-44">
+            <SelectTrigger aria-label={t("Filter by class")} className="w-44">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ALL}>All classes</SelectItem>
+              <SelectItem value={ALL}>{t("All classes")}</SelectItem>
               {classes.map((c) => (
                 <SelectItem key={c} value={c}>
                   {c}
@@ -90,34 +91,36 @@ export function CharactersView() {
           </Select>
           {filtered && (
             <Button variant="ghost" size="sm" onClick={() => { setSearch(""); setClassFilter(ALL); }}>
-              <X aria-hidden /> Clear filters
+              <X aria-hidden /> {t("Clear filters")}
             </Button>
           )}
           <span className="ml-auto text-xs text-muted-foreground" aria-live="polite">
-            {rows.length} of {project.characters.length} shown
+            {t("{shown} of {total} shown", { shown: rows.length, total: project.characters.length })}
           </span>
         </div>
         <div className="min-h-0 flex-1 overflow-auto px-3 pb-6">
           {project.characters.length === 0 ? (
             <div className="p-3">
-              <EmptyState icon={Users} title="No characters yet" actions={<Button onClick={create}><Plus aria-hidden /> New character</Button>}>
-                Characters are the combatants you'll balance. Give them stats and an ordered list of skills.
+              <EmptyState icon={Users} title={t("No characters yet")} actions={<Button onClick={create}><Plus aria-hidden /> {t("New character")}</Button>}>
+                
+                {t("Characters are the combatants you'll balance. Give them stats and an ordered list of skills.")}
               </EmptyState>
             </div>
           ) : rows.length === 0 ? (
             <div className="p-3">
-              <EmptyState icon={Search} title="No characters match" actions={<Button variant="outline" onClick={() => { setSearch(""); setClassFilter(ALL); }}>Clear filters</Button>}>
-                Nothing matches the current search or class filter.
+              <EmptyState icon={Search} title={t("No characters match")} actions={<Button variant="outline" onClick={() => { setSearch(""); setClassFilter(ALL); }}>{t("Clear filters")}</Button>}>
+                
+                {t("Nothing matches the current search or class filter.")}
               </EmptyState>
             </div>
           ) : (
             <DataTable
-              caption="Characters"
+              caption={t("Characters")}
               columns={columns}
               rows={rows}
               selectedId={selected?.id}
               onSelect={select}
-              rowLabel={(c) => c.name || "unnamed character"}
+              rowLabel={(c) => c.name || t("unnamed character")}
               sortKey={sort.key}
               sortDir={sort.dir}
               onSort={(k) => setSort((s) => nextSort(s, k))}
@@ -126,13 +129,14 @@ export function CharactersView() {
           )}
         </div>
       </section>
-      <aside aria-label="Inspector" className="flex w-[360px] shrink-0 flex-col border-l border-border bg-card max-xl:w-[320px]">
+      <aside aria-label={t("Inspector")} className="flex w-[360px] shrink-0 flex-col border-l border-border bg-card max-xl:w-[320px]">
         {selected ? (
           <CharacterInspector key={selected.id} character={selected} />
         ) : (
           <div className="p-6 text-sm text-muted-foreground">
-            <h2 className="mb-1 font-semibold text-foreground">Inspector</h2>
-            Select a character to edit its stats and skill priority.
+            <h2 className="mb-1 font-semibold text-foreground">{t("Inspector")}</h2>
+            
+            {t("Select a character to edit its stats and skill priority.")}
           </div>
         )}
       </aside>

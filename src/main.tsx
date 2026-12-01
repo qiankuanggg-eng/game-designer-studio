@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "@/app/App";
+import { initLang } from "@/i18n";
 import { createIndexedDbRepository } from "@/persistence/indexedDbRepository";
 import type { ProjectRepository } from "@/persistence/types";
 import { createAppStore } from "@/store/appStore";
@@ -31,10 +32,11 @@ const lastProject = {
  * failure surfaces as the app's error state instead of a blank page.
  */
 let repoPromise: Promise<ProjectRepository> | null = null;
-const getRepo = () => (repoPromise ??= createIndexedDbRepository().catch((e: unknown) => {
-  repoPromise = null;
-  throw e;
-}));
+const getRepo = () =>
+  (repoPromise ??= createIndexedDbRepository().catch((e: unknown) => {
+    repoPromise = null;
+    throw e;
+  }));
 const lazyRepo: ProjectRepository = {
   listProjects: () => getRepo().then((r) => r.listProjects()),
   getProject: (id) => getRepo().then((r) => r.getProject(id)),
@@ -52,10 +54,12 @@ const lazyRepo: ProjectRepository = {
 
 const store = createAppStore(lazyRepo, { lastProject });
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <StoreProvider store={store}>
-      <App />
-    </StoreProvider>
-  </StrictMode>,
+void initLang().then(() =>
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <StoreProvider store={store}>
+        <App />
+      </StoreProvider>
+    </StrictMode>,
+  ),
 );

@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { t } from "@/i18n";
 
 /**
  * Form fields with inline validation. Errors render next to the field with an
@@ -167,7 +168,7 @@ export function NumberField({
             if (Number.isFinite(n)) {
               setLocalError(null);
               onCommit(n);
-            } else setLocalError("Enter a number.");
+            } else setLocalError(t("Enter a number."));
           }}
           onBlur={() => {
             if (localError) {

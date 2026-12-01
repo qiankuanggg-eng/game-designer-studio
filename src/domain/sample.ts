@@ -219,21 +219,59 @@ const encounters: Encounter[] = [
   },
 ];
 
-export function createSampleProject(): Project {
+type Text = Partial<Record<"name" | "description" | "notes" | "class" | "slot", string>>;
+
+/**
+ * Simplified Chinese text for the sample, keyed by entity ID. Only display
+ * text differs; IDs and every number are identical, so simulation results
+ * are the same in either language.
+ */
+const ZH: Record<string, Text> = {
+  "sample-skill-flowing-cut": { name: "流水斩", description: "干净利落的顺势一斩，稳定可靠。" },
+  "sample-skill-reckless-cleave": { name: "狂劈", description: "不顾下盘的抡刀猛劈——势大力沉、出手慢，难以格挡。" },
+  "sample-skill-shadow-needle": { name: "影针", description: "一抖手的淬毒细针。快而轻——遇上护甲就不痛不痒。" },
+  "sample-skill-back-alley-needle": { name: "暗巷针", description: "雇佣刀客仿影针的廉价手法。单独成技，这样调整刺客时不会改变遭遇战难度。" },
+  "sample-skill-heartpiercer": { name: "穿心刺", description: "直取要害的一记突刺。" },
+  "sample-skill-iron-mountain": { name: "铁山靠", description: "以全身之重撞出的一记肩靠。不会暴击。" },
+  "sample-char-swordsman": { name: "剑客", class: "剑客", notes: "全能型。既不克谁也不被谁克，是对比其他角色的基准。" },
+  "sample-char-bandit": { name: "山贼", class: "莽夫", notes: "攻高、几乎没有防御。重击能穿透护甲（克铁卫），但扛不住连续暴击（被刺客克）。" },
+  "sample-char-assassin": { name: "刺客", class: "刺客", notes: "大量轻击、高暴击。专切低防目标（克山贼）；平减防御让每一击都打折（被铁卫克）。" },
+  "sample-char-guardian": { name: "铁卫", class: "铁卫", notes: "血厚防高、出手慢。挡得住轻攻击者（克刺客）；怕势大力沉的单击（被山贼克）。" },
+  "sample-char-thug": { name: "山匪喽啰", class: "敌人", notes: "遭遇战敌人。慢而脆的杂兵，一点点磨掉主角的血量。" },
+  "sample-char-hired-knife": { name: "雇佣刀客", class: "敌人", notes: "遭遇战敌人。廉价版刺客：暴击快、血量低。" },
+  "sample-char-bodyguard": { name: "节度使亲卫", class: "敌人", notes: "遭遇战首领。重甲：攻击低的主角几乎破不了防。" },
+  "sample-item-iron-vambraces": { name: "铁护臂", description: "锻铁护臂，能卸开擦身而过的刀锋。", slot: "臂部" },
+  "sample-item-tempered-blade": { name: "淬火刀", description: "在山中铁匠铺重新淬火的利刃，刃口更锋。", slot: "武器" },
+  "sample-item-ginseng-root": { name: "千年人参", description: "罕见的老参，据说能养血固本。", slot: "消耗品" },
+  "sample-encounter-mountain-road": { name: "山道伏击", description: "黄昏时分，一名剑客独行山道。先是山匪，再是他们雇来的刀客，最后是节度使的亲卫。" },
+  "sample-wave-1": { name: "哨探" },
+  "sample-wave-2": { name: "喽啰二人" },
+  "sample-wave-3": { name: "雇佣刀客" },
+  "sample-wave-4": { name: "刀客与喽啰" },
+  "sample-wave-5": { name: "亲卫" },
+};
+
+const localize = <T extends { id: string }>(x: T, lang: "en" | "zh"): T => (lang === "zh" ? { ...x, ...ZH[x.id] } : x);
+
+/** `lang` only changes display text (names, notes, descriptions); numbers and IDs are identical. */
+export function createSampleProject(lang: "en" | "zh" = "en"): Project {
   const ts = nowIso();
+  const L = <T extends { id: string }>(x: T) => localize(x, lang);
   return {
     id: SAMPLE_PROJECT_ID,
-    name: "Dark Wuxia (Sample)",
+    name: lang === "zh" ? "暗黑武侠（示例）" : "Dark Wuxia (Sample)",
     description:
-      "Editable demo data. Four original archetypes tuned so that, under the subtractive formula, each has a counter. Reset any time from the Workspace.",
+      lang === "zh"
+        ? "可编辑的演示数据。四个原创流派经过调校：在减法公式下，每个都有克星。可随时在工作区重置。"
+        : "Editable demo data. Four original archetypes tuned so that, under the subtractive formula, each has a counter. Reset any time from the Workspace.",
     createdAt: ts,
     updatedAt: ts,
     isSample: true,
     rules: { damageFormula: "subtractive", ratioK: 100, maxBattleTime: 300, maxEvents: 10_000 },
     balance: emptyBalanceTargets(),
-    skills: skills.map((s) => ({ ...s, effects: s.effects.map((e) => ({ ...e })) })),
-    characters: characters.map((c) => ({ ...c, skillIds: [...c.skillIds], equipmentIds: [...c.equipmentIds] })),
-    items: items.map((i) => ({ ...i, mods: { ...i.mods } })),
-    encounters: encounters.map((e) => ({ ...e, waves: e.waves.map((w) => ({ ...w, enemyIds: [...w.enemyIds] })) })),
+    skills: skills.map((s) => L({ ...s, effects: s.effects.map((e) => ({ ...e })) })),
+    characters: characters.map((c) => L({ ...c, skillIds: [...c.skillIds], equipmentIds: [...c.equipmentIds] })),
+    items: items.map((i) => L({ ...i, mods: { ...i.mods } })),
+    encounters: encounters.map((e) => L({ ...e, waves: e.waves.map((w) => L({ ...w, enemyIds: [...w.enemyIds] })) })),
   };
 }

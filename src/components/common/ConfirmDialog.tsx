@@ -9,6 +9,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { t } from "@/i18n";
 
 /** Controlled confirmation for destructive actions. Cancel is the default focus. */
 export function ConfirmDialog({
@@ -41,7 +42,7 @@ export function ConfirmDialog({
         </AlertDialogHeader>
         {children}
         <AlertDialogFooter>
-          <AlertDialogCancel autoFocus>Cancel</AlertDialogCancel>
+          <AlertDialogCancel autoFocus>{t("Cancel")}</AlertDialogCancel>
           <AlertDialogAction variant={destructive ? "destructive" : "default"} onClick={() => void onConfirm()}>
             {confirmLabel}
           </AlertDialogAction>

@@ -15,6 +15,7 @@ import { isDuelRun, runLabel, type DuelRun } from "@/engine/run";
 import { cn } from "@/lib/utils";
 import { useAppStore, useProject } from "@/store/context";
 import { EventLog, Histogram, IncompleteBanner, MetricsHelp, OutcomeBar, RateTable, StatGrid } from "../sim/results";
+import { numLocale, t, tx } from "@/i18n";
 
 export function CombatLabView() {
   const project = useProject();
@@ -44,27 +45,28 @@ export function CombatLabView() {
   const seedValid = /^\d+$/.test(seedText.trim()) && Number(seedText) <= 4294967295;
 
   async function run() {
-    if (!seedValid) return setErrors(["Master seed must be a whole number from 0 to 4,294,967,295."]);
+    if (!seedValid) return setErrors([t("Master seed must be a whole number from 0 to 4,294,967,295.")]);
     const r = startDuel({ aId, bId, battles, masterSeed: normalizeSeed(Number(seedText)), skillsReadyAtStart: readyAtStart });
     if (!r.ok) return setErrors(r.errors);
     setErrors([]);
     try {
       const done = await r.value;
       navigate({ view: "combat", id: done.id }, { replace: true });
-      if (done.isComplete) toast.success(`Finished ${done.completed.toLocaleString()} battles.`);
-      else toast.warning(`Cancelled — kept ${done.completed.toLocaleString()} of ${done.requested.toLocaleString()} battles, marked incomplete.`);
+      if (done.isComplete) toast.success(t("Finished {completed} battles.", { completed: done.completed.toLocaleString() }));
+      else toast.warning(t("Cancelled — kept {completed} of {requested} battles, marked incomplete.", { completed: done.completed.toLocaleString(), requested: done.requested.toLocaleString() }));
     } catch (e) {
-      toast.error(`Simulation failed: ${e instanceof Error ? e.message : String(e)}`);
+      toast.error(t("Simulation failed: {e}", { e: e instanceof Error ? e.message : String(e) }));
     }
   }
 
   if (chars.length < 2)
     return (
       <div className="h-full overflow-y-auto">
-        <PageHeader title="Combat Lab" description="Seeded 1v1 battle simulation." />
+        <PageHeader title={t("Combat Lab")} description={t("Seeded 1v1 battle simulation.")} />
         <div className="p-6">
-          <EmptyState icon={Swords} title="Add at least two characters" actions={<Button onClick={() => navigate({ view: "characters" })}>Go to Characters</Button>}>
-            A duel needs two combatants. Create characters (and optionally skills), then come back to simulate.
+          <EmptyState icon={Swords} title={t("Add at least two characters")} actions={<Button onClick={() => navigate({ view: "characters" })}>{t("Go to Characters")}</Button>}>
+            
+            {t("A duel needs two combatants. Create characters (and optionally skills), then come back to simulate.")}
           </EmptyState>
         </div>
       </div>
@@ -72,16 +74,16 @@ export function CombatLabView() {
 
   const charOptions = chars.map((c) => (
     <SelectItem key={c.id} value={c.id}>
-      {c.name || "Unnamed"}
+      {c.name || t("Unnamed")}
     </SelectItem>
   ));
 
   return (
     <div className="flex h-full min-h-0">
-      <section className="flex min-w-0 flex-1 flex-col overflow-y-auto" aria-label="Combat Lab">
+      <section className="flex min-w-0 flex-1 flex-col overflow-y-auto" aria-label={t("Combat Lab")}>
         <PageHeader
-          title="Combat Lab"
-          description={`Seeded 1v1 simulation using this project's rules (${project.rules.damageFormula === "ratio" ? `ratio, K = ${project.rules.ratioK}` : "subtractive"}).`}
+          title={t("Combat Lab")}
+          description={t("Seeded 1v1 simulation using this project's rules ({v}).", { v: project.rules.damageFormula === "ratio" ? t("ratio, K = {ratioK}", { ratioK: project.rules.ratioK }) : t("subtractive") })}
         />
         <div className="flex flex-col gap-6 p-6">
           <form
@@ -90,30 +92,30 @@ export function CombatLabView() {
               e.preventDefault();
               void run();
             }}
-            aria-label="Simulation setup"
+            aria-label={t("Simulation setup")}
           >
             <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-3">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor={`${ids}-a`} className="text-xs text-muted-foreground">
-                  <span className="mr-1 inline-block size-2.5 rounded-sm bg-chart-1" aria-hidden /> Side A
+                  <span className="mr-1 inline-block size-2.5 rounded-sm bg-chart-1" aria-hidden /> {t("Side A")}
                 </Label>
                 <Select value={aId} onValueChange={setAId}>
                   <SelectTrigger id={`${ids}-a`} className="w-full">
-                    <SelectValue placeholder="Choose a character" />
+                    <SelectValue placeholder={t("Choose a character")} />
                   </SelectTrigger>
                   <SelectContent>{charOptions}</SelectContent>
                 </Select>
               </div>
-              <Button type="button" variant="ghost" size="icon" aria-label="Swap sides" onClick={() => { setAId(bId); setBId(aId); }}>
+              <Button type="button" variant="ghost" size="icon" aria-label={t("Swap sides")} onClick={() => { setAId(bId); setBId(aId); }}>
                 <ArrowLeftRight aria-hidden />
               </Button>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor={`${ids}-b`} className="text-xs text-muted-foreground">
-                  <span className="mr-1 inline-block size-2.5 rounded-sm bg-chart-2" aria-hidden /> Side B
+                  <span className="mr-1 inline-block size-2.5 rounded-sm bg-chart-2" aria-hidden /> {t("Side B")}
                 </Label>
                 <Select value={bId} onValueChange={setBId}>
                   <SelectTrigger id={`${ids}-b`} className="w-full">
-                    <SelectValue placeholder="Choose a character" />
+                    <SelectValue placeholder={t("Choose a character")} />
                   </SelectTrigger>
                   <SelectContent>{charOptions}</SelectContent>
                 </Select>
@@ -122,8 +124,8 @@ export function CombatLabView() {
 
             <div className="flex flex-wrap items-end gap-4">
               <fieldset className="flex flex-col gap-1.5">
-                <legend className="mb-1.5 text-xs text-muted-foreground">Battles</legend>
-                <div className="flex rounded-lg border border-input p-0.5" role="radiogroup" aria-label="Number of battles">
+                <legend className="mb-1.5 text-xs text-muted-foreground">{t("Battles")}</legend>
+                <div className="flex rounded-lg border border-input p-0.5" role="radiogroup" aria-label={t("Number of battles")}>
                   {BATTLE_COUNTS.map((n) => (
                     <button
                       key={n}
@@ -140,27 +142,29 @@ export function CombatLabView() {
               </fieldset>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor={`${ids}-seed`} className="text-xs text-muted-foreground">
-                  Master seed
+                  
+                  {t("Master seed")}
                 </Label>
                 <div className="flex gap-1">
                   <Input id={`${ids}-seed`} value={seedText} onChange={(e) => setSeedText(e.target.value)} inputMode="numeric" className="w-36 tabular-nums" aria-invalid={!seedValid || undefined} />
-                  <Button type="button" variant="outline" size="icon" aria-label="New random seed" title="New random seed" onClick={() => setSeedText(String(randomMasterSeed()))}>
+                  <Button type="button" variant="outline" size="icon" aria-label={t("New random seed")} title={t("New random seed")} onClick={() => setSeedText(String(randomMasterSeed()))}>
                     <Dices aria-hidden />
                   </Button>
                 </div>
               </div>
               <label className="flex h-8 items-center gap-2 text-sm">
                 <input type="checkbox" checked={readyAtStart} onChange={(e) => setReadyAtStart(e.target.checked)} className="size-4 accent-[var(--brand)]" />
-                Skills ready at battle start
+                
+                {t("Skills ready at battle start")}
               </label>
               <div className="ml-auto flex items-center gap-2">
                 {activeJob ? (
                   <Button type="button" variant="outline" onClick={cancelJob} disabled={activeJob.cancelling}>
-                    <Square aria-hidden /> {activeJob.cancelling ? "Cancelling…" : "Cancel"}
+                    <Square aria-hidden /> {activeJob.cancelling ? t("Cancelling…") : t("Cancel")}
                   </Button>
                 ) : (
                   <Button type="submit">
-                    <Play aria-hidden /> Run {battles.toLocaleString()} battles
+                    <Play aria-hidden /> {t("Run {n} battles", { n: battles.toLocaleString() })}
                   </Button>
                 )}
               </div>
@@ -183,21 +187,21 @@ export function CombatLabView() {
                     {activeJob.completed.toLocaleString()} / {activeJob.requested.toLocaleString()}
                   </span>
                 </div>
-                <div role="progressbar" aria-label="Simulation progress" aria-valuemin={0} aria-valuemax={activeJob.requested} aria-valuenow={activeJob.completed} className="h-2 overflow-hidden rounded-full bg-muted">
+                <div role="progressbar" aria-label={t("Simulation progress")} aria-valuemin={0} aria-valuemax={activeJob.requested} aria-valuenow={activeJob.completed} className="h-2 overflow-hidden rounded-full bg-muted">
                   <div className="h-full bg-brand transition-[width]" style={{ width: `${(activeJob.completed / activeJob.requested) * 100}%` }} />
                 </div>
               </div>
             )}
           </form>
 
-          {selected ? <RunResult key={selected.id} run={selected} /> : <p className="text-sm text-muted-foreground">No runs yet. Pick two characters and press Run.</p>}
+          {selected ? <RunResult key={selected.id} run={selected} /> : <p className="text-sm text-muted-foreground">{t("No runs yet. Pick two characters and press Run.")}</p>}
         </div>
       </section>
 
-      <aside aria-label="Run history" className="flex w-72 shrink-0 flex-col border-l border-border bg-card max-xl:w-64">
-        <h2 className="border-b border-border px-4 py-3 text-sm font-semibold">Runs</h2>
+      <aside aria-label={t("Run history")} className="flex w-72 shrink-0 flex-col border-l border-border bg-card max-xl:w-64">
+        <h2 className="border-b border-border px-4 py-3 text-sm font-semibold">{t("Runs")}</h2>
         {runs.length === 0 ? (
-          <p className="p-4 text-sm text-muted-foreground">Runs are saved here with their seed and inputs, so you can come back and replay them.</p>
+          <p className="p-4 text-sm text-muted-foreground">{t("Runs are saved here with their seed and inputs, so you can come back and replay them.")}</p>
         ) : (
           <ul className="min-h-0 flex-1 overflow-y-auto">
             {runs.map((r) => (
@@ -205,11 +209,11 @@ export function CombatLabView() {
                 <a href={routeHref({ view: "combat", id: r.id })} aria-current={r.id === selected?.id ? "true" : undefined} className="min-w-0 flex-1 rounded px-2 py-0.5 text-sm">
                   <span className="block truncate font-medium">{runLabel(r)}</span>
                   <span className="block text-xs text-muted-foreground">
-                    {r.completed.toLocaleString()} battles · seed {r.config.masterSeed}
-                    {!r.isComplete && <span className="ml-1 font-semibold text-warning">· incomplete</span>}
+                    {t("{n} battles · seed {seed}", { n: r.completed.toLocaleString(), seed: r.config.masterSeed })}
+                    {!r.isComplete && <span className="ml-1 font-semibold text-warning">{t("· incomplete")}</span>}
                   </span>
                 </a>
-                <Button variant="ghost" size="icon-xs" aria-label={`Delete run ${runLabel(r)}`} onClick={() => setConfirmDelete(r.id)}>
+                <Button variant="ghost" size="icon-xs" aria-label={t("Delete run {r}", { r: runLabel(r) })} onClick={() => setConfirmDelete(r.id)}>
                   <Trash2 aria-hidden />
                 </Button>
               </li>
@@ -221,9 +225,9 @@ export function CombatLabView() {
       <ConfirmDialog
         open={confirmDelete !== null}
         onOpenChange={(o) => !o && setConfirmDelete(null)}
-        title="Delete this run?"
-        description="Its results and replay data are removed. This cannot be undone."
-        confirmLabel="Delete run"
+        title={t("Delete this run?")}
+        description={t("Its results and replay data are removed. This cannot be undone.")}
+        confirmLabel={t("Delete run")}
         onConfirm={async () => {
           if (confirmDelete) await deleteRun(confirmDelete);
           setConfirmDelete(null);
@@ -238,11 +242,11 @@ function RunResult({ run }: { run: DuelRun }) {
   const s = useMemo(() => summarizeDuel(run.battles), [run]);
   const { aName, bName } = run.config;
   return (
-    <section aria-label="Run results" className="flex flex-col gap-4">
+    <section aria-label={t("Run results")} className="flex flex-col gap-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-base font-semibold">{runLabel(run)}</h2>
         <span className="text-xs text-muted-foreground">
-          n = {s.n.toLocaleString()} · seed {run.config.masterSeed} · engine {run.engineVersion} · {run.inputs.rules.damageFormula} · {new Date(run.createdAt).toLocaleString()}
+          {t("n = {n} · seed {seed} · engine {engine} · {formula} · {when}", { n: s.n.toLocaleString(), seed: run.config.masterSeed, engine: run.engineVersion, formula: tx(run.inputs.rules.damageFormula), when: new Date(run.createdAt).toLocaleString(numLocale()) })}
         </span>
       </div>
       <IncompleteBanner run={run} />
@@ -254,13 +258,13 @@ function RunResult({ run }: { run: DuelRun }) {
           <RateTable s={s} aName={aName} bName={bName} />
         </div>
         <div className="rounded-lg border border-border bg-card p-4">
-          <Histogram title="Battle duration (s)" values={run.battles.durationMs.map((d) => d / 1000)} unit="s" />
+          <Histogram title={t("Battle duration (s)")} values={run.battles.durationMs.map((d) => d / 1000)} unit="s" />
         </div>
       </div>
       <StatGrid s={s} aName={aName} bName={bName} />
       <div className="flex justify-end">
         <Button variant="outline" size="sm" onClick={() => navigate({ view: "analytics", id: run.id })}>
-          <BarChart3 aria-hidden /> Open in Analytics
+          <BarChart3 aria-hidden /> {t("Open in Analytics")}
         </Button>
       </div>
       <Replay run={run} />
@@ -286,28 +290,31 @@ export function Replay({ run }: { run: DuelRun }) {
   return (
     <section aria-labelledby={`${id}-h`} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
       <h3 id={`${id}-h`} className="text-sm font-semibold">
-        Replay a single battle
+        
+        {t("Replay a single battle")}
       </h3>
       <div className="flex flex-wrap items-end gap-2">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${id}-i`} className="text-xs text-muted-foreground">
-            Battle # (0–{max.toLocaleString()})
+            
+            {t("Battle # (0–{max})", { max: max.toLocaleString() })}
           </Label>
           <Input id={`${id}-i`} type="number" min={0} max={max} value={index} onChange={(e) => setIndex(Number(e.target.value))} className="w-28 tabular-nums" />
         </div>
         <Button size="sm" onClick={() => show(Math.trunc(index))}>
-          Replay
+          
+          {t("Replay")}
         </Button>
         {(
           [
-            [0, `First ${run.config.aName} win`],
-            [1, `First ${run.config.bName} win`],
-            [2, "First draw"],
+            [0, t("First {aName} win", { aName: run.config.aName })],
+            [1, t("First {bName} win", { bName: run.config.bName })],
+            [2, t("First draw")],
           ] as const
         ).map(([code, label]) => {
           const i = findFirst(code);
           return (
-            <Button key={code} size="sm" variant="outline" disabled={i < 0} onClick={() => show(i)} title={i < 0 ? "None in this run" : `Battle #${i}`}>
+            <Button key={code} size="sm" variant="outline" disabled={i < 0} onClick={() => show(i)} title={i < 0 ? t("None in this run") : t("Battle #{i}", { i: i })}>
               {label}
             </Button>
           );
@@ -316,7 +323,13 @@ export function Replay({ run }: { run: DuelRun }) {
       {result && shown !== null && (
         <>
           <p className="text-sm" aria-live="polite">
-            Battle #{shown} — {result.winner === 0 ? `${run.config.aName} wins` : result.winner === 1 ? `${run.config.bName} wins` : `Draw (${result.reason})`} after {(result.durationMs / 1000).toFixed(2)} s, {result.events} actions.
+            
+            {t("Battle #{n} — {outcome} after {secs} s, {events} actions.", {
+              n: shown,
+              outcome: result.winner === 0 ? t("{name} wins", { name: run.config.aName }) : result.winner === 1 ? t("{name} wins", { name: run.config.bName }) : t("Draw ({reason})", { reason: tx(result.reason ?? "") }),
+              secs: (result.durationMs / 1000).toFixed(2),
+              events: result.events,
+            })}
           </p>
           <EventLog events={result.log ?? []} names={[[run.config.aName], [run.config.bName]]} />
         </>

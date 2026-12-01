@@ -5,7 +5,9 @@ import { createSnapshot, diffVersions, snapshotAsProject } from "@/domain/versio
 import { summarizeDuel } from "../analysis";
 import { runDuel, runDuelBatch } from "../duel";
 import { csvCell, runToCsv, runToJson } from "../export";
-import { evaluateBalance } from "../hints";
+import { evaluateBalance, hintText } from "../hints";
+import { registerZh } from "@/i18n/core";
+import { zh } from "@/i18n/zh";
 import { resolveCombatant } from "../resolve";
 import type { DuelRun } from "../run";
 
@@ -78,15 +80,17 @@ describe("balance hints", () => {
     const h = evaluateBalance(mk(900, 100, 0), emptyBalanceTargets(), ctx);
     expect(h).toHaveLength(1);
     expect(h[0]!.level).toBe("info");
-    expect(h[0]!.basis).toMatch(/50% is not assumed/);
+    expect(hintText(h[0]!).basis).toMatch(/50% is not assumed/);
+    registerZh(zh);
+    expect(hintText(h[0]!, "zh").basis).toBe("未设目标（不会默认 50% 为最优）");
   });
 
   it("warns only when the whole interval is outside, and names its basis", () => {
     const t = { ...emptyBalanceTargets(), winRate: { min: 0.45, max: 0.55 } };
     const above = evaluateBalance(mk(700, 300, 0), t, ctx)[0]!;
     expect(above.level).toBe("warn");
-    expect(above.basis).toMatch(/95% interval/);
-    expect(above.basis).toMatch(/project default target 45\.0%–55\.0%/);
+    expect(hintText(above).basis).toMatch(/95% interval/);
+    expect(hintText(above).basis).toMatch(/project default target 45\.0%–55\.0%/);
     expect(evaluateBalance(mk(500, 500, 0), t, ctx)[0]!.level).toBe("ok");
     // 56/100: point estimate above max but interval crosses it → inconclusive, not a warning.
     expect(evaluateBalance(mk(56, 44, 0), t, ctx)[0]!.level).toBe("info");
@@ -96,15 +100,16 @@ describe("balance hints", () => {
     const t = { ...emptyBalanceTargets(), winRate: { min: 0.45, max: 0.55 }, matchups: [{ aId: "a", bId: "b", winRate: { min: 0.6, max: 0.75 }, note: "counter" }] };
     const h = evaluateBalance(mk(680, 320, 0), t, ctx)[0]!;
     expect(h.level).toBe("ok");
-    expect(h.basis).toMatch(/matchup target/);
+    expect(hintText(h).basis).toMatch(/matchup target/);
   });
 
   it("draw-rate and duration targets", () => {
     const t = { ...emptyBalanceTargets(), maxDrawRate: 0.05, durationS: { min: 5, max: 15 } };
     const h = evaluateBalance(mk(400, 400, 200), t, ctx);
-    expect(h.find((x) => x.metric === "Draw rate")!.level).toBe("warn");
-    expect(h.find((x) => x.metric === "Draw rate")!.message).toMatch(/maxBattleTime/);
-    expect(h.find((x) => x.metric === "Battle duration")!.level).toBe("warn");
+    const by = (m: string) => h.find((x) => hintText(x).metric === m)!;
+    expect(by("Draw rate").level).toBe("warn");
+    expect(hintText(by("Draw rate")).message).toMatch(/maxBattleTime/);
+    expect(by("Battle duration").level).toBe("warn");
   });
 });
 

@@ -25,6 +25,8 @@ Status legend: ✅ done & verified · 🟡 partial / prepared · ⏳ not started
 | Sub-path static hosting check | `dist/` served from `/gds/`: sample, 1,000-battle run (Worker), no console errors |
 | Performance | 10,000 duel battles in 0.86 s in the browser; 1,000 encounter runs in 0.34 s; 240,000 battles in about 7.3 s in Node |
 
+**2026-12-01 — bilingual UI (D-42):** `tsc -b` 0 errors · `npm test` 17 files, **155 passed** · `npm run build` OK, initial JS 475 kB (152 kB gzip) + lazy `zh` chunk 46 kB · `npm run e2e` **17 passed**, including a Chinese-UI spec (switch, Chinese sample, translated validation, 100-battle run, reload persistence, switch back leaves data unchanged) with axe scans of three views in Chinese. Every view was also screenshotted in Chinese and its visible text scanned for leftover English.
+
 Not verified: manual screen-reader pass (NVDA/VoiceOver); browsers other than Chromium; Unity import of the C# classes; real users.
 
 ## M1 — Data & editing ✅
@@ -154,6 +156,7 @@ The cheapest item is by far the strongest answer to the boss: an economy and bal
 | D-39 | Hired Knife got its own skill (Back-Alley Needle, identical numbers). | Shared content silently coupled Assassin tuning to encounter difficulty (case study §3); results verified identical. |
 | D-40 | The sample still ships in the case study's "problem" state; the fix is documented and test-pinned rather than applied. | Lets anyone replay the investigation in the app. |
 | D-41 | Undo/redo: whole-project history in the store (100 steps), labelled steps, same-field edits within 1 s coalesce, cleared on project switch, not persisted across reloads. Shortcuts are ignored inside text fields (native text undo). Runs and snapshots are separate records, not part of undo. | Simple and correct with immutable project updates; avoids fighting the browser's text undo. |
+| D-42 | Interface language: English / Simplified Chinese, no i18n dependency. English source text is the key (`src/i18n/zh.ts` holds Chinese; its key type makes a missing translation a compile error). The Chinese dictionary is a lazy chunk (46 kB, 18 kB gzip) loaded before first render only when needed, so English users download nothing extra. First visit follows the browser language; the choice is kept in `localStorage`. Switching remounts the view tree (store, route, open project and runs are unaffected). Validation issues and balance hints carry message descriptors, rendered in the current language; their English `message` stays for tests/exports. **Saved data is never translated**: the sample project is created in the language active at that moment (same IDs and numbers in both languages, test-pinned); undo labels are fixed in the language active when the edit was made; import errors and engine identifiers in exports stay English. CJK falls back to system fonts (no font files shipped). | One codebase, no runtime fetch, translations checked by the type system and by a placeholder-consistency test. Translating stored data would silently change user content. |
 
 ## Known issues / limits
 
@@ -166,6 +169,7 @@ The cheapest item is by far the strongest answer to the boss: an economy and bal
 - Encounter target selection is "first living enemy"; there is no AoE or targeting AI yet.
 - Unity C# classes are untested in Unity (D-35). The demo video has captions but no voice narration.
 - Storage is per browser profile; clearing site data deletes projects — export JSON to back up.
+- Chinese translation was written and checked by the developer tooling only — no native-speaker review or user testing yet. Schema-level import errors, CSV/JSON export headers and engine reason codes remain English.
 
 ## TODO
 

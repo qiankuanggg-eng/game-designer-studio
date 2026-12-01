@@ -13,6 +13,7 @@ import { checkRules, resolveCombatant, resolveEncounter } from "@/engine/resolve
 import type { DuelRun, EncounterRun, SimulationRun } from "@/engine/run";
 import { ENGINE_VERSION } from "@/engine/types";
 import { summarize, type ActivityEntry, type ActivityKind, type ProjectRepository, type ProjectSummary } from "@/persistence/types";
+import { currentLang, t } from "@/i18n";
 
 /**
  * Application store. A thin layer over pure domain operations:
@@ -173,7 +174,7 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
     /** Applies a pure operation to the open project, then schedules autosave. */
     const mutate = <T = void>(fn: (p: Project) => Result<{ project: Project; value: T }>, meta: { label: string; key?: string }): Result<T> => {
       const cur = get().current;
-      if (!cur) return fail("No project is open.");
+      if (!cur) return fail(t("No project is open."));
       const r = fn(cur);
       if (!r.ok) return r;
       const now = Date.now();
@@ -190,7 +191,7 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
     const clearHistory = () => set({ history: { past: [], future: [] } });
     const nm = (kind: "characters" | "skills" | "items" | "encounters", id: Id) => {
       const list = (get().current?.[kind] ?? []) as { id: Id; name: string }[];
-      return `“${list.find((x) => x.id === id)?.name || "Unnamed"}”`;
+      return `“${list.find((x) => x.id === id)?.name || t("Unnamed")}”`;
     };
     const fields = (patch: object) => Object.keys(patch).sort().join(",");
     const simple = (r: Result<Project>): Result<{ project: Project; value: void }> =>
@@ -253,7 +254,7 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
         set({ opening: true });
         try {
           const doc = await repo.getProject(id);
-          if (!doc) return fail("This project no longer exists.");
+          if (!doc) return fail(t("This project no longer exists."));
           const [runs, snapshots] = await Promise.all([repo.listRuns(id), repo.listSnapshots(id)]);
           set({ current: doc.project, save: { status: "saved" }, runs, snapshots, history: { past: [], future: [] } });
           last.set(id);
@@ -275,7 +276,7 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
 
       async openSample() {
         if (!get().projects.some((p) => p.id === SAMPLE_PROJECT_ID)) {
-          const p = createSampleProject();
+          const p = createSampleProject(currentLang());
           await persistNow(p);
           await log("projectCreated", p);
         }
@@ -285,7 +286,7 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
       async resetSample() {
         const isOpen = get().current?.id === SAMPLE_PROJECT_ID;
         if (isOpen) await saver.cancel();
-        const p = createSampleProject();
+        const p = createSampleProject(currentLang());
         await persistNow(p);
         if (isOpen) {
           set({ current: p, save: { status: "saved", lastSavedAt: nowIso() } });
@@ -296,15 +297,15 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
 
       async renameProject(id, patch) {
         const name = patch.name.trim();
-        if (!name) return fail("Name is required.");
+        if (!name) return fail(t("Name is required."));
         const meta = { name, ...(patch.description !== undefined ? { description: patch.description } : {}) };
         if (get().current?.id === id) {
-          const r = mutate((p) => ok({ project: ops.updateProjectMeta(p, meta), value: undefined }), { label: "Rename project" });
+          const r = mutate((p) => ok({ project: ops.updateProjectMeta(p, meta), value: undefined }), { label: t("Rename project") });
           if (!r.ok) return r;
           await saver.flush();
         } else {
           const doc = await repo.getProject(id);
-          if (!doc) return fail("This project no longer exists.");
+          if (!doc) return fail(t("This project no longer exists."));
           await persistNow(ops.updateProjectMeta(doc.project, meta));
         }
         await log("projectRenamed", { id, name });
@@ -321,7 +322,7 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
         }
         await repo.deleteProject(id);
         set((s) => ({ projects: s.projects.filter((p) => p.id !== id), corrupted: s.corrupted.filter((c) => c.id !== id) }));
-        await log("projectDeleted", { id, name: summary?.name ?? "Unknown project" });
+        await log("projectDeleted", { id, name: summary?.name ?? t("Unknown project") });
       },
 
       addCharacter(overrides = {}) {
@@ -331,19 +332,19 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
             const r = ops.addCharacter(p, c);
             return r.ok ? ok({ project: r.value, value: c.id }) : r;
           },
-          { label: `Add character “${c.name}”` },
+          { label: t("Add character “{name}”", { name: c.name }) },
         );
       },
-      updateCharacter: (id, patch) => mutate((p) => simple(ops.updateCharacter(p, id, patch)), { label: `Edit ${nm("characters", id)} (${fields(patch)})`, key: `char:${id}:${fields(patch)}` }),
+      updateCharacter: (id, patch) => mutate((p) => simple(ops.updateCharacter(p, id, patch)), { label: t("Edit {id} ({patch})", { id: nm("characters", id), patch: fields(patch) }), key: `char:${id}:${fields(patch)}` }),
       duplicateCharacter: (id) =>
         mutate(
           (p) => {
             const r = ops.duplicateCharacter(p, id);
             return r.ok ? ok({ project: r.value.project, value: r.value.newId }) : r;
           },
-          { label: `Duplicate character ${nm("characters", id)}` },
+          { label: t("Duplicate character {id}", { id: nm("characters", id) }) },
         ),
-      deleteCharacter: (id) => mutate((p) => simple(ops.deleteCharacter(p, id)), { label: `Delete character ${nm("characters", id)}` }),
+      deleteCharacter: (id) => mutate((p) => simple(ops.deleteCharacter(p, id)), { label: t("Delete character {id}", { id: nm("characters", id) }) }),
 
       addSkill(overrides = {}) {
         const s = createSkill(overrides);
@@ -352,24 +353,24 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
             const r = ops.addSkill(p, s);
             return r.ok ? ok({ project: r.value, value: s.id }) : r;
           },
-          { label: `Add skill “${s.name}”` },
+          { label: t("Add skill “{name}”", { name: s.name }) },
         );
       },
-      updateSkill: (id, patch) => mutate((p) => simple(ops.updateSkill(p, id, patch)), { label: `Edit skill ${nm("skills", id)} (${fields(patch)})`, key: `skill:${id}:${fields(patch)}` }),
+      updateSkill: (id, patch) => mutate((p) => simple(ops.updateSkill(p, id, patch)), { label: t("Edit skill {id} ({patch})", { id: nm("skills", id), patch: fields(patch) }), key: `skill:${id}:${fields(patch)}` }),
       duplicateSkill: (id) =>
         mutate(
           (p) => {
             const r = ops.duplicateSkill(p, id);
             return r.ok ? ok({ project: r.value.project, value: r.value.newId }) : r;
           },
-          { label: `Duplicate skill ${nm("skills", id)}` },
+          { label: t("Duplicate skill {id}", { id: nm("skills", id) }) },
         ),
-      deleteSkill: (id, o = {}) => mutate((p) => simple(ops.deleteSkill(p, id, o)), { label: `Delete skill ${nm("skills", id)}` }),
-      assignSkill: (cid, sid) => mutate((p) => simple(ops.assignSkill(p, cid, sid)), { label: `Give ${nm("skills", sid)} to ${nm("characters", cid)}` }),
-      unassignSkill: (cid, sid) => mutate((p) => simple(ops.unassignSkill(p, cid, sid)), { label: `Remove ${nm("skills", sid)} from ${nm("characters", cid)}` }),
-      moveSkill: (cid, from, to) => mutate((p) => simple(ops.moveSkill(p, cid, from, to)), { label: `Reorder skills of ${nm("characters", cid)}` }),
-      updateRules: (patch) => mutate((p) => ok({ project: ops.updateRules(p, patch), value: undefined }), { label: `Edit rules (${fields(patch)})`, key: `rules:${fields(patch)}` }),
-      updateProjectMeta: (patch) => mutate((p) => ok({ project: ops.updateProjectMeta(p, patch), value: undefined }), { label: `Edit project ${fields(patch)}`, key: `meta:${fields(patch)}` }),
+      deleteSkill: (id, o = {}) => mutate((p) => simple(ops.deleteSkill(p, id, o)), { label: t("Delete skill {id}", { id: nm("skills", id) }) }),
+      assignSkill: (cid, sid) => mutate((p) => simple(ops.assignSkill(p, cid, sid)), { label: t("Give {sid} to {cid}", { sid: nm("skills", sid), cid: nm("characters", cid) }) }),
+      unassignSkill: (cid, sid) => mutate((p) => simple(ops.unassignSkill(p, cid, sid)), { label: t("Remove {sid} from {cid}", { sid: nm("skills", sid), cid: nm("characters", cid) }) }),
+      moveSkill: (cid, from, to) => mutate((p) => simple(ops.moveSkill(p, cid, from, to)), { label: t("Reorder skills of {cid}", { cid: nm("characters", cid) }) }),
+      updateRules: (patch) => mutate((p) => ok({ project: ops.updateRules(p, patch), value: undefined }), { label: t("Edit rules ({patch})", { patch: fields(patch) }), key: `rules:${fields(patch)}` }),
+      updateProjectMeta: (patch) => mutate((p) => ok({ project: ops.updateProjectMeta(p, patch), value: undefined }), { label: t("Edit project {patch}", { patch: fields(patch) }), key: `meta:${fields(patch)}` }),
 
       checkImport(text) {
         const r = parseProjectJson(text);
@@ -381,7 +382,7 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
       },
 
       async commitImport(project, mode) {
-        const p = mode === "copy" ? cloneProjectWithNewIds(project, " (imported)") : project;
+        const p = mode === "copy" ? cloneProjectWithNewIds(project, t(" (imported)")) : project;
         if (mode === "replace" && get().current?.id === p.id) await saver.cancel();
         await persistNow(p);
         await log("projectImported", p);
@@ -425,10 +426,10 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
 
       startDuel(req) {
         const live = get().current;
-        if (!live) return fail("No project is open.");
-        if (get().activeJob) return fail("A simulation is already running.");
-        if (req.aId === req.bId) return fail("Pick two different characters.");
-        if (!Number.isInteger(req.battles) || req.battles < 1) return fail("Battle count must be a positive whole number.");
+        if (!live) return fail(t("No project is open."));
+        if (get().activeJob) return fail(t("A simulation is already running."));
+        if (req.aId === req.bId) return fail(t("Pick two different characters."));
+        if (!Number.isInteger(req.battles) || req.battles < 1) return fail(t("Battle count must be a positive whole number."));
         const project = req.source?.project ?? live;
         const rulesOk = checkRules(project);
         const a = resolveCombatant(project, req.aId);
@@ -446,7 +447,7 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
         return ok(
           running.result
             .then(async (res) => {
-              if (res.kind !== "duel") throw new Error("Unexpected job result.");
+              if (res.kind !== "duel") throw new Error(t("Unexpected job result."));
               const run: DuelRun = {
                 id: crypto.randomUUID(),
                 projectId,
@@ -483,13 +484,13 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
         set((s) => ({ runs: s.runs.filter((r) => r.id !== id) }));
       },
 
-      updateBalance: (patch) => mutate((p) => ok({ project: ops.updateBalance(p, patch), value: undefined }), { label: `Edit balance targets (${fields(patch)})`, key: `balance:${fields(patch)}` }),
+      updateBalance: (patch) => mutate((p) => ok({ project: ops.updateBalance(p, patch), value: undefined }), { label: t("Edit balance targets ({patch})", { patch: fields(patch) }), key: `balance:${fields(patch)}` }),
       setMatchupTarget: (aId, bId, winRate, note) =>
-        mutate((p) => simple(ops.setMatchupTarget(p, aId, bId, winRate, note)), { label: `${winRate ? "Set" : "Clear"} target ${nm("characters", aId)} vs ${nm("characters", bId)}` }),
+        mutate((p) => simple(ops.setMatchupTarget(p, aId, bId, winRate, note)), { label: t(winRate ? "Set target {a} vs {b}" : "Clear target {a} vs {b}", { a: nm("characters", aId), b: nm("characters", bId) }) }),
 
       async createSnapshot(label, note) {
         const p = get().current;
-        if (!p) return fail("No project is open.");
+        if (!p) return fail(t("No project is open."));
         const snap = buildSnapshot(p, label, ENGINE_VERSION, note);
         await repo.addSnapshot(snap);
         set((s) => ({ snapshots: [snap, ...s.snapshots] }));
@@ -509,21 +510,21 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
             const r = ops.addItem(p, it);
             return r.ok ? ok({ project: r.value, value: it.id }) : r;
           },
-          { label: `Add item “${it.name}”` },
+          { label: t("Add item “{name}”", { name: it.name }) },
         );
       },
-      updateItem: (id, patch) => mutate((p) => simple(ops.updateItem(p, id, patch)), { label: `Edit item ${nm("items", id)} (${fields(patch)})`, key: `item:${id}:${fields(patch)}` }),
+      updateItem: (id, patch) => mutate((p) => simple(ops.updateItem(p, id, patch)), { label: t("Edit item {id} ({patch})", { id: nm("items", id), patch: fields(patch) }), key: `item:${id}:${fields(patch)}` }),
       duplicateItem: (id) =>
         mutate(
           (p) => {
             const r = ops.duplicateItem(p, id);
             return r.ok ? ok({ project: r.value.project, value: r.value.newId }) : r;
           },
-          { label: `Duplicate item ${nm("items", id)}` },
+          { label: t("Duplicate item {id}", { id: nm("items", id) }) },
         ),
-      deleteItem: (id, o = {}) => mutate((p) => simple(ops.deleteItem(p, id, o)), { label: `Delete item ${nm("items", id)}` }),
-      equipItem: (cid, iid) => mutate((p) => simple(ops.equipItem(p, cid, iid)), { label: `Equip ${nm("items", iid)} on ${nm("characters", cid)}` }),
-      unequipItem: (cid, iid) => mutate((p) => simple(ops.unequipItem(p, cid, iid)), { label: `Unequip ${nm("items", iid)} from ${nm("characters", cid)}` }),
+      deleteItem: (id, o = {}) => mutate((p) => simple(ops.deleteItem(p, id, o)), { label: t("Delete item {id}", { id: nm("items", id) }) }),
+      equipItem: (cid, iid) => mutate((p) => simple(ops.equipItem(p, cid, iid)), { label: t("Equip {iid} on {cid}", { iid: nm("items", iid), cid: nm("characters", cid) }) }),
+      unequipItem: (cid, iid) => mutate((p) => simple(ops.unequipItem(p, cid, iid)), { label: t("Unequip {iid} from {cid}", { iid: nm("items", iid), cid: nm("characters", cid) }) }),
 
       addEncounter(overrides = {}) {
         const e = createEncounter(overrides);
@@ -532,26 +533,26 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
             const r = ops.addEncounter(p, e);
             return r.ok ? ok({ project: r.value, value: e.id }) : r;
           },
-          { label: `Add encounter “${e.name}”` },
+          { label: t("Add encounter “{name}”", { name: e.name }) },
         );
       },
       updateEncounter: (id, patch) =>
-        mutate((p) => simple(ops.updateEncounter(p, id, patch)), { label: `Edit encounter ${nm("encounters", id)} (${fields(patch)})`, key: `enc:${id}:${fields(patch)}` }),
+        mutate((p) => simple(ops.updateEncounter(p, id, patch)), { label: t("Edit encounter {id} ({patch})", { id: nm("encounters", id), patch: fields(patch) }), key: `enc:${id}:${fields(patch)}` }),
       duplicateEncounter: (id) =>
         mutate(
           (p) => {
             const r = ops.duplicateEncounter(p, id);
             return r.ok ? ok({ project: r.value.project, value: r.value.newId }) : r;
           },
-          { label: `Duplicate encounter ${nm("encounters", id)}` },
+          { label: t("Duplicate encounter {id}", { id: nm("encounters", id) }) },
         ),
-      deleteEncounter: (id) => mutate((p) => simple(ops.deleteEncounter(p, id)), { label: `Delete encounter ${nm("encounters", id)}` }),
+      deleteEncounter: (id) => mutate((p) => simple(ops.deleteEncounter(p, id)), { label: t("Delete encounter {id}", { id: nm("encounters", id) }) }),
 
       startEncounter(req) {
         const project = get().current;
-        if (!project) return fail("No project is open.");
-        if (get().activeJob) return fail("A simulation is already running.");
-        if (!Number.isInteger(req.runs) || req.runs < 1) return fail("Run count must be a positive whole number.");
+        if (!project) return fail(t("No project is open."));
+        if (get().activeJob) return fail(t("A simulation is already running."));
+        if (!Number.isInteger(req.runs) || req.runs < 1) return fail(t("Run count must be a positive whole number."));
         const resolved = resolveEncounter(project, req.encounterId, req.skillsReadyAtStart);
         if (!resolved.ok) return resolved;
         const enc = project.encounters.find((e) => e.id === req.encounterId)!;
@@ -564,7 +565,7 @@ export function createAppStore(repo: ProjectRepository, opts: AppStoreOptions = 
         return ok(
           running.result
             .then(async (res) => {
-              if (res.kind !== "encounter") throw new Error("Unexpected job result.");
+              if (res.kind !== "encounter") throw new Error(t("Unexpected job result."));
               const run: EncounterRun = {
                 id: crypto.randomUUID(),
                 projectId,
